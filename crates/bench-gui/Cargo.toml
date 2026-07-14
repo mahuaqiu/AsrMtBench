@@ -1,0 +1,19 @@
+[package]
+name = "asrmtbench-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "asrmtbench-gui"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+bench-asr.workspace = true
+bench-core.workspace = true
+bench-io.workspace = true
+bench-mt.workspace = true
+bench-report.workspace = true
+eframe.workspace = true
