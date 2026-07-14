@@ -24,7 +24,7 @@ COMETKiwi 当前是实验性 Marian 适配器。使用它前，需要用户自�
 
 ## GUI 使用
 
-启动 `asrmtbench-gui.exe`，选择任务类型，输入 CSV/JSONL 路径，选择指标后点击运行。结果可以按扩展名导出为 JSON、CSV 或 HTML。运行任务在后台执行，停止操作会保留已经完成的结果。
+启动 `asrmtbench-gui.exe`，选择任务类型，输入 CSV/JSONL 路径，选择指标后点击运行。结果可以按扩展名导出为 JSON、CSV 或 HTML。运行任务在后台执行，停止操作会保留已经完成的结果。 Windows 版本启动时会优先加载系统中的微软雅黑、黑体或宋体作为中文字体；GUI 版本使用 Windows GUI 子系统，不应额外出现 CMD 黑框。
 
 ## 报告说明
 

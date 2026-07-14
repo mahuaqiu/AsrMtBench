@@ -1,3 +1,5 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -563,11 +565,46 @@ fn alignment_text(result: &AsrSampleResult) -> String {
         .join(" | ")
 }
 
+fn configure_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+
+    #[cfg(target_os = "windows")]
+    {
+        let windows_dir = std::env::var_os("WINDIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        let candidates = [
+            windows_dir.join(r"Fonts\msyh.ttc"),
+            windows_dir.join(r"Fonts\simhei.ttf"),
+            windows_dir.join(r"Fonts\simsun.ttc"),
+            windows_dir.join(r"Fonts\Deng.ttf"),
+        ];
+        for path in candidates {
+            if let Ok(bytes) = std::fs::read(path) {
+                let font_name = "asrmtbench-cjk".to_owned();
+                fonts
+                    .font_data
+                    .insert(font_name.clone(), egui::FontData::from_owned(bytes));
+                for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+                    if let Some(fonts) = fonts.families.get_mut(&family) {
+                        fonts.insert(0, font_name.clone());
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    ctx.set_fonts(fonts);
+}
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions::default();
     eframe::run_native(
         "AsrMtBench 工作台",
         options,
-        Box::new(|_creation_context| Ok(Box::new(WorkbenchApp::default()))),
+        Box::new(|creation_context| {
+            configure_fonts(&creation_context.egui_ctx);
+            Ok(Box::new(WorkbenchApp::default()))
+        }),
     )
 }
