@@ -11,7 +11,7 @@ use std::{
 use bench_asr::evaluate_samples as evaluate_asr_samples;
 use bench_core::{
     AsrEvaluationConfig, AsrSampleResult, AsrUnit, BleuConfig, BleuSmoothing, BleuTokenizer,
-    EvaluationSummary, MtEvaluationConfig, MtEvaluationSummary, MtSampleResult,
+    CometKiwiConfig, EvaluationSummary, MtEvaluationConfig, MtEvaluationSummary, MtSampleResult,
     REPORT_SCHEMA_VERSION, RunMetadata,
 };
 use bench_io::{read_asr_csv, read_asr_jsonl, read_mt_csv, read_mt_jsonl};
@@ -49,6 +49,10 @@ struct WorkbenchApp {
     metrics_bleu: bool,
     metrics_chrf: bool,
     metrics_chrfpp: bool,
+    metrics_cometkiwi: bool,
+    cometkiwi_model_dir: String,
+    cometkiwi_runtime: String,
+    cometkiwi_license_acknowledged: bool,
     status: String,
     progress: f32,
     running: bool,
@@ -72,6 +76,10 @@ impl Default for WorkbenchApp {
             metrics_bleu: true,
             metrics_chrf: true,
             metrics_chrfpp: false,
+            metrics_cometkiwi: false,
+            cometkiwi_model_dir: String::new(),
+            cometkiwi_runtime: String::new(),
+            cometkiwi_license_acknowledged: false,
             status: "请输入 CSV 或 JSONL 路径".to_owned(),
             progress: 0.0,
             running: false,
@@ -108,6 +116,12 @@ impl WorkbenchApp {
         let unit = self.asr_unit.clone();
         let tokenizer = self.bleu_tokenizer.clone();
         let metrics = (self.metrics_bleu, self.metrics_chrf, self.metrics_chrfpp);
+        let cometkiwi = (
+            self.metrics_cometkiwi,
+            self.cometkiwi_model_dir.clone(),
+            self.cometkiwi_runtime.clone(),
+            self.cometkiwi_license_acknowledged,
+        );
         self.running = true;
         self.progress = 0.05;
         self.status = "正在读取输入...".to_owned();
@@ -122,6 +136,7 @@ impl WorkbenchApp {
                     output,
                     tokenizer,
                     metrics,
+                    cometkiwi,
                     cancel_for_worker,
                     &sender,
                 ),
@@ -225,6 +240,18 @@ impl WorkbenchApp {
                 ui.checkbox(&mut self.metrics_bleu, "BLEU");
                 ui.checkbox(&mut self.metrics_chrf, "chrF");
                 ui.checkbox(&mut self.metrics_chrfpp, "chrF++");
+                ui.checkbox(&mut self.metrics_cometkiwi, "COMETKiwi（实验性）");
+                if self.metrics_cometkiwi {
+                    ui.label("模型目录");
+                    ui.text_edit_singleline(&mut self.cometkiwi_model_dir);
+                    ui.label("Marian 运行时路径");
+                    ui.text_edit_singleline(&mut self.cometkiwi_runtime);
+                    ui.checkbox(
+                        &mut self.cometkiwi_license_acknowledged,
+                        "已阅读 CC BY-NC-SA 4.0 许可",
+                    );
+                    ui.small("官方固定样例尚未完成比对，当前功能仅供实验验证。");
+                }
                 ui.label("BLEU tokenizer");
                 egui::ComboBox::from_id_salt("bleu-tokenizer")
                     .selected_text(match self.bleu_tokenizer {
@@ -333,6 +360,7 @@ impl WorkbenchApp {
             ui.label(format!("源文：{}", index.source.as_deref().unwrap_or("")));
             ui.label(format!("标准：{}", index.references.join(" || ")));
             ui.label(format!("待评：{}", index.hypothesis));
+            ui.label(format!("COMETKiwi：{}", format_metric(index.cometkiwi)));
         }
     }
 }
@@ -396,6 +424,7 @@ fn run_mt(
     output: Option<PathBuf>,
     tokenizer: BleuTokenizer,
     metrics: (bool, bool, bool),
+    cometkiwi: (bool, String, String, bool),
     cancelled: Arc<AtomicBool>,
     sender: &mpsc::Sender<WorkerMessage>,
 ) -> Result<(), String> {
@@ -416,8 +445,20 @@ fn run_mt(
             word_order: 2,
             ..bench_core::ChrfConfig::default()
         }),
+        cometkiwi: cometkiwi.0.then(|| CometKiwiConfig {
+            model_dir: cometkiwi.1,
+            runtime_executable: cometkiwi.2,
+            expected_runtime_version: None,
+            startup_timeout_ms: 30_000,
+            batch_timeout_ms: 120_000,
+            license_acknowledged: cometkiwi.3,
+        }),
     };
-    if config.bleu.is_none() && config.chrf.is_none() && config.chrfpp.is_none() {
+    if config.bleu.is_none()
+        && config.chrf.is_none()
+        && config.chrfpp.is_none()
+        && config.cometkiwi.is_none()
+    {
         return Err("至少选择一个 MT 指标".to_owned());
     }
     let _ = sender.send(WorkerMessage::Progress("正在计算 MT 指标...".to_owned()));

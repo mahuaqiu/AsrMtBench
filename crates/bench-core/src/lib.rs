@@ -236,11 +236,23 @@ impl Default for ChrfConfig {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CometKiwiConfig {
+    pub model_dir: String,
+    pub runtime_executable: String,
+    pub expected_runtime_version: Option<String>,
+    pub startup_timeout_ms: u64,
+    pub batch_timeout_ms: u64,
+    pub license_acknowledged: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MtEvaluationConfig {
     pub bleu: Option<BleuConfig>,
     pub chrf: Option<ChrfConfig>,
     pub chrfpp: Option<ChrfConfig>,
+    #[serde(default)]
+    pub cometkiwi: Option<CometKiwiConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -253,6 +265,8 @@ pub struct MtSampleResult {
     pub chrf: Option<f64>,
     pub chrfpp: Option<f64>,
     pub metadata: BTreeMap<String, String>,
+    #[serde(default)]
+    pub cometkiwi: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -262,6 +276,8 @@ pub struct MtEvaluationSummary {
     pub bleu: Option<f64>,
     pub chrf: Option<f64>,
     pub chrfpp: Option<f64>,
+    #[serde(default)]
+    pub cometkiwi: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -272,4 +288,46 @@ pub struct MtEvaluationReport {
     pub summary: MtEvaluationSummary,
     pub samples: Vec<MtSampleResult>,
     pub diagnostics: Vec<Diagnostic>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SemanticSample {
+    pub id: String,
+    pub source: String,
+    pub hypothesis: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SemanticScore {
+    pub id: String,
+    pub score: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MetricMetadata {
+    pub name: String,
+    pub version: String,
+    pub model_revision: Option<String>,
+    pub model_hash: Option<String>,
+    pub license: Option<String>,
+    pub validated: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ValidationSeverity {
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ValidationIssue {
+    pub severity: ValidationSeverity,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ValidationReport {
+    pub valid: bool,
+    pub issues: Vec<ValidationIssue>,
+    pub files: Vec<String>,
 }

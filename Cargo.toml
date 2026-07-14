@@ -9,6 +9,7 @@ members = [
     "crates/bench-report",
     "crates/bench-cli",
     "crates/bench-gui",
+    "crates/bench-marian",
 ]
 
 [workspace.package]
@@ -24,12 +25,14 @@ bench-asr = { path = "crates/bench-asr" }
 bench-mt = { path = "crates/bench-mt" }
 bench-io = { path = "crates/bench-io" }
 bench-report = { path = "crates/bench-report" }
+bench-marian = { path = "crates/bench-marian" }
 eframe = "0.29"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 csv = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 thiserror = "2"
 unicode-normalization = "0.1"
 unicode-segmentation = "1"

@@ -10,7 +10,8 @@ use bench_core::{
     REPORT_SCHEMA_VERSION, RunMetadata,
 };
 use bench_core::{
-    BleuConfig, BleuSmoothing, BleuTokenizer, ChrfConfig, MtEvaluationConfig, MtEvaluationReport,
+    BleuConfig, BleuSmoothing, BleuTokenizer, ChrfConfig, CometKiwiConfig, MtEvaluationConfig,
+    MtEvaluationReport,
 };
 use bench_io::{read_asr_csv, read_asr_jsonl, read_asr_txt_pair, read_mt_csv, read_mt_jsonl};
 use bench_mt::evaluate_samples as evaluate_mt_samples;
@@ -56,12 +57,12 @@ enum Command {
         #[arg(long)]
         remove_punctuation: bool,
     },
-    /// 评测机器翻译并输出 BLEU、chrF 和 chrF++
+    /// 评测机器翻译并输出 BLEU、chrF、chrF++ 和 COMETKiwi
     Mt {
         /// 批量输入文件，支持 CSV 和 JSONL
         #[arg(long)]
         input: PathBuf,
-        /// 启用指标，逗号分隔：bleu,chrf,chrfpp
+        /// 启用指标，逗号分隔：bleu,chrf,chrfpp,cometkiwi
         #[arg(long, default_value = "bleu,chrf")]
         metrics: String,
         /// BLEU tokenizer
@@ -82,6 +83,21 @@ enum Command {
         /// 输出格式；未指定时根据输出文件扩展名推断
         #[arg(long, value_enum)]
         format: Option<OutputFormat>,
+        /// COMETKiwi 本地模型目录
+        #[arg(long)]
+        model_dir: Option<PathBuf>,
+        /// Marian 运行时可执行文件
+        #[arg(long)]
+        runtime: Option<PathBuf>,
+        /// 启动超时（毫秒）
+        #[arg(long, default_value_t = 30000)]
+        startup_timeout_ms: u64,
+        /// 批次超时（毫秒）
+        #[arg(long, default_value_t = 120000)]
+        batch_timeout_ms: u64,
+        /// 确认已阅读 COMETKiwi 模型许可证
+        #[arg(long)]
+        accept_cometkiwi_license: bool,
     },
 }
 
@@ -125,6 +141,11 @@ fn main() -> Result<()> {
             lowercase,
             output,
             format,
+            model_dir,
+            runtime,
+            startup_timeout_ms,
+            batch_timeout_ms,
+            accept_cometkiwi_license,
         } => run_mt(
             input,
             metrics,
@@ -134,6 +155,11 @@ fn main() -> Result<()> {
             lowercase,
             output,
             format,
+            model_dir,
+            runtime,
+            startup_timeout_ms,
+            batch_timeout_ms,
+            accept_cometkiwi_license,
         ),
         Command::Asr {
             input,
@@ -168,6 +194,11 @@ fn run_mt(
     lowercase: bool,
     output: Option<PathBuf>,
     format: Option<OutputFormat>,
+    model_dir: Option<PathBuf>,
+    runtime: Option<PathBuf>,
+    startup_timeout_ms: u64,
+    batch_timeout_ms: u64,
+    accept_cometkiwi_license: bool,
 ) -> Result<()> {
     let extension = input
         .extension()
@@ -212,9 +243,29 @@ fn run_mt(
                 lowercase,
                 ..ChrfConfig::default()
             }),
+        cometkiwi: enabled
+            .iter()
+            .any(|metric| metric == "cometkiwi")
+            .then(|| CometKiwiConfig {
+                model_dir: model_dir
+                    .as_deref()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default(),
+                runtime_executable: runtime
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default(),
+                expected_runtime_version: None,
+                startup_timeout_ms,
+                batch_timeout_ms,
+                license_acknowledged: accept_cometkiwi_license,
+            }),
     };
-    if config.bleu.is_none() && config.chrf.is_none() && config.chrfpp.is_none() {
-        bail!("至少启用一个 MT 指标：bleu、chrf 或 chrfpp");
+    if config.bleu.is_none()
+        && config.chrf.is_none()
+        && config.chrfpp.is_none()
+        && config.cometkiwi.is_none()
+    {
+        bail!("至少启用一个 MT 指标：bleu、chrf、chrfpp 或 cometkiwi");
     }
     let (results, summary) = evaluate_mt_samples(&samples, &config).context("MT 评测失败")?;
     let report = MtEvaluationReport {
@@ -244,11 +295,12 @@ fn run_mt(
         }
         .with_context(|| format!("写入 MT 报告失败：{}", path.display()))?;
         eprintln!(
-            "完成：{} 条样本，BLEU={}，chrF={}，chrF++={}",
+            "完成：{} 条样本，BLEU={}，chrF={}，chrF++={}，COMETKiwi={}",
             report.summary.total_samples,
             format_metric(report.summary.bleu),
             format_metric(report.summary.chrf),
-            format_metric(report.summary.chrfpp)
+            format_metric(report.summary.chrfpp),
+            format_metric(report.summary.cometkiwi),
         );
     } else {
         println!("{}", serde_json::to_string_pretty(&report)?);

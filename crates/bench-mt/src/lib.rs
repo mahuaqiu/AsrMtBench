@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
+use bench_marian::SemanticMetricProvider;
+
 use bench_core::{
     BleuConfig, BleuSmoothing, BleuTokenizer, ChrfConfig, MtEvaluationConfig, MtEvaluationSummary,
-    MtSample, MtSampleResult,
+    MtSample, MtSampleResult, SemanticSample,
 };
 use thiserror::Error;
 
@@ -16,6 +18,10 @@ pub enum MtError {
     InvalidChrfOrder,
     #[error("chrF beta 必须大于 0")]
     InvalidChrfBeta,
+    #[error("COMETKiwi 验证失败：{0}")]
+    CometKiwiValidation(String),
+    #[error("MT 样本 {sample_id} 缺少 source，无法运行 COMETKiwi")]
+    MissingSource { sample_id: String },
 }
 
 pub fn evaluate_samples(
@@ -23,14 +29,64 @@ pub fn evaluate_samples(
     config: &MtEvaluationConfig,
 ) -> Result<(Vec<MtSampleResult>, MtEvaluationSummary), MtError> {
     validate_config(config)?;
+    let cometkiwi_scores = if let Some(comet_config) = &config.cometkiwi {
+        if !comet_config.license_acknowledged {
+            return Err(MtError::CometKiwiValidation(
+                "模型验证未通过或尚未确认 CC BY-NC-SA 4.0 许可".to_owned(),
+            ));
+        }
+        let provider = bench_marian::MarianProvider::new(
+            &comet_config.runtime_executable,
+            &comet_config.model_dir,
+            std::time::Duration::from_millis(comet_config.startup_timeout_ms),
+            std::time::Duration::from_millis(comet_config.batch_timeout_ms),
+        );
+        let validation = provider
+            .validate()
+            .map_err(|error| MtError::CometKiwiValidation(error.to_string()))?;
+        if !validation.valid {
+            return Err(MtError::CometKiwiValidation(
+                validation
+                    .issues
+                    .iter()
+                    .map(|issue| issue.message.as_str())
+                    .collect::<Vec<_>>()
+                    .join("；"),
+            ));
+        }
+        let semantic_samples = samples
+            .iter()
+            .map(|sample| {
+                let source = sample
+                    .source
+                    .clone()
+                    .ok_or_else(|| MtError::MissingSource {
+                        sample_id: sample.id.clone(),
+                    })?;
+                Ok(SemanticSample {
+                    id: sample.id.clone(),
+                    source,
+                    hypothesis: sample.hypothesis.clone(),
+                })
+            })
+            .collect::<Result<Vec<_>, MtError>>()?;
+        Some(
+            provider
+                .score_batch(&semantic_samples)
+                .map_err(|error| MtError::CometKiwiValidation(error.to_string()))?,
+        )
+    } else {
+        None
+    };
+
     let mut results = Vec::with_capacity(samples.len());
-    for sample in samples {
-        if config.bleu.is_some() || config.chrf.is_some() || config.chrfpp.is_some() {
-            if sample.references.is_empty() {
-                return Err(MtError::MissingReference {
-                    sample_id: sample.id.clone(),
-                });
-            }
+    for (index, sample) in samples.iter().enumerate() {
+        if (config.bleu.is_some() || config.chrf.is_some() || config.chrfpp.is_some())
+            && sample.references.is_empty()
+        {
+            return Err(MtError::MissingReference {
+                sample_id: sample.id.clone(),
+            });
         }
         let bleu = config
             .bleu
@@ -44,6 +100,9 @@ pub fn evaluate_samples(
             .chrfpp
             .as_ref()
             .map(|metric| sentence_chrf(&sample.references, &sample.hypothesis, metric));
+        let cometkiwi = cometkiwi_scores
+            .as_ref()
+            .and_then(|scores| scores.get(index).map(|score| score.score));
         results.push(MtSampleResult {
             id: sample.id.clone(),
             source: sample.source.clone(),
@@ -53,9 +112,13 @@ pub fn evaluate_samples(
             chrf,
             chrfpp,
             metadata: sample.metadata.clone(),
+            cometkiwi,
         });
     }
 
+    let cometkiwi = cometkiwi_scores.as_ref().map(|scores| {
+        scores.iter().map(|score| score.score).sum::<f64>() / scores.len().max(1) as f64
+    });
     let summary = MtEvaluationSummary {
         total_samples: samples.len(),
         valid_samples: results.len(),
@@ -71,10 +134,10 @@ pub fn evaluate_samples(
             .chrfpp
             .as_ref()
             .map(|metric| corpus_chrf(samples, metric)),
+        cometkiwi,
     };
     Ok((results, summary))
 }
-
 pub fn tokenize(text: &str, tokenizer: &BleuTokenizer, lowercase: bool) -> Vec<String> {
     let normalized = if lowercase {
         text.to_lowercase()
@@ -599,6 +662,7 @@ mod tests {
             bleu: Some(BleuConfig::default()),
             chrf: None,
             chrfpp: None,
+            cometkiwi: None,
         };
         let (_, summary) = evaluate_samples(
             &[MtSample {

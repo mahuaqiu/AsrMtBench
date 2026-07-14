@@ -78,9 +78,10 @@ pub fn write_mt_html(report: &MtEvaluationReport, path: &Path) -> Result<(), Rep
     mt_card(&mut html, "BLEU", report.summary.bleu);
     mt_card(&mut html, "chrF", report.summary.chrf);
     mt_card(&mut html, "chrF++", report.summary.chrfpp);
-    html.push_str("</section><h2>逐句结果</h2><div class=\"table-wrap\"><table><thead><tr><th>ID</th><th>源文</th><th>标准译文</th><th>待评译文</th><th>BLEU</th><th>chrF</th><th>chrF++</th></tr></thead><tbody>");
+    mt_card(&mut html, "COMETKiwi", report.summary.cometkiwi);
+    html.push_str("</section><h2>逐句结果</h2><div class=\"table-wrap\"><table><thead><tr><th>ID</th><th>源文</th><th>标准译文</th><th>待评译文</th><th>BLEU</th><th>chrF</th><th>chrF++</th><th>COMETKiwi</th></tr></thead><tbody>");
     for sample in &report.samples {
-        html.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>", escape_mt(sample.id.as_str()), escape_mt(sample.source.as_deref().unwrap_or_default()), escape_mt(sample.references.join(" || ").as_str()), escape_mt(sample.hypothesis.as_str()), escape_mt(format_optional(sample.bleu).as_str()), escape_mt(format_optional(sample.chrf).as_str()), escape_mt(format_optional(sample.chrfpp).as_str())));
+        html.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>", escape_mt(sample.id.as_str()), escape_mt(sample.source.as_deref().unwrap_or_default()), escape_mt(sample.references.join(" || ").as_str()), escape_mt(sample.hypothesis.as_str()), escape_mt(format_optional(sample.bleu).as_str()), escape_mt(format_optional(sample.chrf).as_str()), escape_mt(format_optional(sample.chrfpp).as_str()), escape_mt(format_optional(sample.cometkiwi).as_str())));
     }
     html.push_str("</tbody></table></div></main></body></html>");
     write_text(path, &html)

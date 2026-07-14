@@ -7,4 +7,5 @@ authors.workspace = true
 
 [dependencies]
 bench-core.workspace = true
+bench-marian.workspace = true
 thiserror.workspace = true
