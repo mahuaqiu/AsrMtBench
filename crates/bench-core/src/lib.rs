@@ -164,3 +164,112 @@ pub struct EvaluationReport {
     pub samples: Vec<AsrSampleResult>,
     pub diagnostics: Vec<Diagnostic>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MtSample {
+    pub id: String,
+    pub source: Option<String>,
+    #[serde(default)]
+    pub references: Vec<String>,
+    pub hypothesis: String,
+    #[serde(default)]
+    pub metadata: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum BleuTokenizer {
+    None,
+    ThirteenA,
+    Zh,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum BleuSmoothing {
+    None,
+    Exp,
+    Floor,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BleuConfig {
+    pub tokenizer: BleuTokenizer,
+    pub smoothing: BleuSmoothing,
+    pub max_order: usize,
+    pub effective_order: bool,
+    pub lowercase: bool,
+    pub compatibility: String,
+}
+
+impl Default for BleuConfig {
+    fn default() -> Self {
+        Self {
+            tokenizer: BleuTokenizer::None,
+            smoothing: BleuSmoothing::Exp,
+            max_order: 4,
+            effective_order: false,
+            lowercase: false,
+            compatibility: "sacrebleu-2.x-compatible".to_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ChrfConfig {
+    pub char_order: usize,
+    pub word_order: usize,
+    pub beta: f64,
+    pub include_whitespace: bool,
+    pub lowercase: bool,
+    pub compatibility: String,
+}
+
+impl Default for ChrfConfig {
+    fn default() -> Self {
+        Self {
+            char_order: 6,
+            word_order: 0,
+            beta: 2.0,
+            include_whitespace: false,
+            lowercase: false,
+            compatibility: "sacrebleu-2.x-compatible".to_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MtEvaluationConfig {
+    pub bleu: Option<BleuConfig>,
+    pub chrf: Option<ChrfConfig>,
+    pub chrfpp: Option<ChrfConfig>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MtSampleResult {
+    pub id: String,
+    pub source: Option<String>,
+    pub references: Vec<String>,
+    pub hypothesis: String,
+    pub bleu: Option<f64>,
+    pub chrf: Option<f64>,
+    pub chrfpp: Option<f64>,
+    pub metadata: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MtEvaluationSummary {
+    pub total_samples: usize,
+    pub valid_samples: usize,
+    pub bleu: Option<f64>,
+    pub chrf: Option<f64>,
+    pub chrfpp: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MtEvaluationReport {
+    pub schema_version: String,
+    pub run: RunMetadata,
+    pub config: MtEvaluationConfig,
+    pub summary: MtEvaluationSummary,
+    pub samples: Vec<MtSampleResult>,
+    pub diagnostics: Vec<Diagnostic>,
+}

@@ -4,6 +4,7 @@ members = [
     "crates/bench-core",
     "crates/bench-text",
     "crates/bench-asr",
+    "crates/bench-mt",
     "crates/bench-io",
     "crates/bench-report",
     "crates/bench-cli",
@@ -19,6 +20,7 @@ authors = ["AsrMtBench Contributors"]
 bench-core = { path = "crates/bench-core" }
 bench-text = { path = "crates/bench-text" }
 bench-asr = { path = "crates/bench-asr" }
+bench-mt = { path = "crates/bench-mt" }
 bench-io = { path = "crates/bench-io" }
 bench-report = { path = "crates/bench-report" }
 anyhow = "1"

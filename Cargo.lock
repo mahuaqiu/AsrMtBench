@@ -66,6 +66,7 @@ dependencies = [
  "bench-asr",
  "bench-core",
  "bench-io",
+ "bench-mt",
  "bench-report",
  "clap",
  "serde_json",
@@ -94,6 +95,14 @@ dependencies = [
  "bench-core",
  "csv",
  "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "bench-mt"
+version = "0.1.0"
+dependencies = [
+ "bench-core",
  "thiserror",
 ]
 

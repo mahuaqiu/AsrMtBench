@@ -5,7 +5,7 @@ use std::{
     path::Path,
 };
 
-use bench_core::AsrSample;
+use bench_core::{AsrSample, MtSample};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -47,6 +47,148 @@ pub enum InputError {
     },
 }
 
+pub fn read_mt_csv(path: &Path) -> Result<Vec<MtSample>, InputError> {
+    let path_text = path.display().to_string();
+    let file = File::open(path).map_err(|source| InputError::Open {
+        path: path_text.clone(),
+        source,
+    })?;
+    let mut reader = csv::Reader::from_reader(file);
+    let headers = reader
+        .headers()
+        .map_err(|error| InputError::CsvRow {
+            path: path_text.clone(),
+            row: 1,
+            message: error.to_string(),
+        })?
+        .clone();
+    let id_index = headers.iter().position(|header| header == "id");
+    let source_index = headers.iter().position(|header| header == "source");
+    let hypothesis_index = required_column(&headers, "hypothesis", &path_text)?;
+    let reference_indices = headers
+        .iter()
+        .enumerate()
+        .filter(|(_, header)| *header == "reference" || header.starts_with("reference_"))
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    if reference_indices.is_empty() {
+        return Err(InputError::MissingColumn {
+            path: path_text,
+            column: "reference 或 references".to_owned(),
+        });
+    }
+
+    let mut samples = Vec::new();
+    for (record_index, record_result) in reader.records().enumerate() {
+        let row = record_index + 2;
+        let record = record_result.map_err(|error| InputError::CsvRow {
+            path: path.display().to_string(),
+            row,
+            message: error.to_string(),
+        })?;
+        let id = id_index
+            .and_then(|index| record.get(index))
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| record_index.to_string());
+        let references = reference_indices
+            .iter()
+            .filter_map(|index| record.get(*index))
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let mut metadata = BTreeMap::new();
+        for (index, header) in headers.iter().enumerate() {
+            if index != hypothesis_index
+                && Some(index) != id_index
+                && Some(index) != source_index
+                && !reference_indices.contains(&index)
+            {
+                if let Some(value) = record.get(index) {
+                    metadata.insert(header.to_owned(), value.to_owned());
+                }
+            }
+        }
+        samples.push(MtSample {
+            id,
+            source: source_index
+                .and_then(|index| record.get(index))
+                .map(str::to_owned),
+            references,
+            hypothesis: record.get(hypothesis_index).unwrap_or_default().to_owned(),
+            metadata,
+        });
+    }
+    Ok(samples)
+}
+
+pub fn read_mt_jsonl(path: &Path) -> Result<Vec<MtSample>, InputError> {
+    let path_text = path.display().to_string();
+    let file = File::open(path).map_err(|source| InputError::Open {
+        path: path_text.clone(),
+        source,
+    })?;
+    let reader = BufReader::new(file);
+    let mut samples = Vec::new();
+    for (line_index, line_result) in reader.lines().enumerate() {
+        let row = line_index + 1;
+        let line = line_result.map_err(|source| InputError::Read {
+            path: path_text.clone(),
+            source,
+        })?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let value: serde_json::Value =
+            serde_json::from_str(&line).map_err(|error| InputError::JsonlRow {
+                path: path_text.clone(),
+                row,
+                message: error.to_string(),
+            })?;
+        let object = value.as_object().ok_or_else(|| InputError::JsonlRow {
+            path: path_text.clone(),
+            row,
+            message: "每行必须是 JSON 对象".to_owned(),
+        })?;
+        let id = string_field(object, "id").unwrap_or_else(|| samples.len().to_string());
+        let hypothesis = required_json_string(object, "hypothesis", &path_text, row)?;
+        let references =
+            if let Some(values) = object.get("references").and_then(|value| value.as_array()) {
+                values
+                    .iter()
+                    .filter_map(|value| value.as_str().map(str::to_owned))
+                    .collect()
+            } else if let Some(reference) = string_field(object, "reference") {
+                vec![reference]
+            } else {
+                return Err(InputError::MissingJsonField {
+                    path: path_text,
+                    row,
+                    column: "reference 或 references".to_owned(),
+                });
+            };
+        let source = string_field(object, "source");
+        let mut metadata = BTreeMap::new();
+        for (key, value) in object {
+            if key != "id"
+                && key != "source"
+                && key != "reference"
+                && key != "references"
+                && key != "hypothesis"
+            {
+                metadata.insert(key.clone(), value_to_text(value));
+            }
+        }
+        samples.push(MtSample {
+            id,
+            source,
+            references,
+            hypothesis,
+            metadata,
+        });
+    }
+    Ok(samples)
+}
 pub fn read_asr_csv(path: &Path) -> Result<Vec<AsrSample>, InputError> {
     let path_text = path.display().to_string();
     let file = File::open(path).map_err(|source| InputError::Open {
