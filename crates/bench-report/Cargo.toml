@@ -1,0 +1,12 @@
+[package]
+name = "bench-report"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+bench-core.workspace = true
+csv.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

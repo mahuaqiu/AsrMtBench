@@ -1,0 +1,11 @@
+[package]
+name = "bench-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+bench-core.workspace = true
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
