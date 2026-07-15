@@ -6,14 +6,14 @@ use std::{
 use anyhow::{Context, Result, bail};
 use bench_asr::evaluate_samples;
 use bench_core::{
-    AsrEvaluationConfig, AsrSample, AsrUnit, Diagnostic, DiagnosticSeverity, EvaluationReport,
-    REPORT_SCHEMA_VERSION, RunMetadata,
+    AlignmentConfig, AsrEvaluationConfig, AsrLanguage, Diagnostic, DiagnosticSeverity,
+    EvaluationReport, REPORT_SCHEMA_VERSION, RunMetadata,
 };
 use bench_core::{
     BleuConfig, BleuSmoothing, BleuTokenizer, ChrfConfig, CometKiwiConfig, MtEvaluationConfig,
     MtEvaluationReport,
 };
-use bench_io::{read_asr_txt_pair, read_mt_txt_set};
+use bench_io::{read_asr_txt_pair, read_entity_lexicon, read_mt_txt_set};
 use bench_mt::evaluate_samples as evaluate_mt_samples;
 use bench_report::{write_html, write_json, write_mt_html, write_mt_json};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -27,41 +27,47 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// 评测 ASR 文本并输出 CER/WER 和编辑对齐
+    /// 评测 ASR 文本并输出 CER/WER、SER 与可选实体指标
     Asr {
-        /// 批量输入文件，支持 CSV 和 JSONL
-        #[arg(long, conflicts_with_all = ["reference", "hypothesis"])]
-        input: Option<PathBuf>,
         /// 标准文本文件，每行一条
-        #[arg(long, requires = "hypothesis")]
-        reference: Option<PathBuf>,
+        #[arg(long)]
+        reference: PathBuf,
         /// ASR 识别文本文件，每行一条
-        #[arg(long, requires = "reference")]
-        hypothesis: Option<PathBuf>,
-        /// 评测单位
-        #[arg(long, value_enum, default_value = "char")]
-        unit: UnitArg,
+        #[arg(long)]
+        hypothesis: PathBuf,
+        /// 评测语言（决定切分单位与默认正规化）
+        #[arg(long, value_enum, default_value = "chinese")]
+        language: LanguageArg,
+        /// 实体词典 TXT（每行一个实体，可选）
+        #[arg(long)]
+        entities: Option<PathBuf>,
         /// 输出文件；不指定时将 JSON 写入标准输出
         #[arg(long)]
         output: Option<PathBuf>,
         /// 输出格式；未指定时根据输出文件扩展名推断
         #[arg(long, value_enum)]
         format: Option<OutputFormat>,
-        /// 统一转换为小写
+        /// 覆盖默认正规化：统一转换为小写
         #[arg(long)]
         lowercase: bool,
-        /// 保留空格，不在正规化阶段忽略空格
+        /// 覆盖默认正规化：保留空格，不在正规化阶段忽略空格
         #[arg(long)]
         keep_spaces: bool,
-        /// 移除 Unicode 标点
+        /// 覆盖默认正规化：移除 Unicode 标点
         #[arg(long)]
         remove_punctuation: bool,
     },
     /// 评测机器翻译并输出 BLEU、chrF、chrF++ 和 COMETKiwi
     Mt {
-        /// 批量输入文件，支持 CSV 和 JSONL
+        /// 源文 TXT，每行一条（COMETKiwi 需要）
         #[arg(long)]
-        input: PathBuf,
+        source: Option<PathBuf>,
+        /// 参考译文 TXT，每行一条（BLEU/chrF/chrF++ 需要）
+        #[arg(long)]
+        reference: Option<PathBuf>,
+        /// 待评译文 TXT，每行一条
+        #[arg(long)]
+        hypothesis: PathBuf,
         /// 启用指标，逗号分隔：bleu,chrf,chrfpp,cometkiwi
         #[arg(long, default_value = "bleu,chrf")]
         metrics: String,
@@ -102,6 +108,12 @@ enum Command {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
+enum LanguageArg {
+    Chinese,
+    English,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
 enum BleuTokenizerArg {
     None,
     ThirteenA,
@@ -116,13 +128,6 @@ enum BleuSmoothingArg {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
-enum UnitArg {
-    Char,
-    Word,
-    Grapheme,
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum)]
 enum OutputFormat {
     Json,
     Html,
@@ -132,7 +137,9 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::Mt {
-            input,
+            source,
+            reference,
+            hypothesis,
             metrics,
             bleu_tokenizer,
             bleu_smoothing,
@@ -146,7 +153,9 @@ fn main() -> Result<()> {
             batch_timeout_ms,
             accept_cometkiwi_license,
         } => run_mt(
-            input,
+            source,
+            reference,
+            hypothesis,
             metrics,
             bleu_tokenizer,
             bleu_smoothing,
@@ -161,20 +170,20 @@ fn main() -> Result<()> {
             accept_cometkiwi_license,
         ),
         Command::Asr {
-            input,
             reference,
             hypothesis,
-            unit,
+            language,
+            entities,
             output,
             format,
             lowercase,
             keep_spaces,
             remove_punctuation,
         } => run_asr(
-            input,
             reference,
             hypothesis,
-            unit,
+            language,
+            entities,
             output,
             format,
             lowercase,
@@ -184,8 +193,11 @@ fn main() -> Result<()> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_mt(
-    input: PathBuf,
+    source: Option<PathBuf>,
+    reference: Option<PathBuf>,
+    hypothesis: PathBuf,
     metrics: String,
     bleu_tokenizer: BleuTokenizerArg,
     bleu_smoothing: BleuSmoothingArg,
@@ -199,13 +211,30 @@ fn run_mt(
     batch_timeout_ms: u64,
     accept_cometkiwi_license: bool,
 ) -> Result<()> {
-    // Task 4：输入收紧为 TXT。完整 source/reference/hypothesis 参数接线见 Task 6。
-    // 当前将 --input 视作 hypothesis.txt；BLEU 等需参考的指标请待 CLI 对齐任务。
-    let samples = read_mt_txt_set(None, None, &input).context("读取 MT hypothesis TXT 失败")?;
     let enabled = metrics
         .split(',')
         .map(|metric| metric.trim().to_ascii_lowercase())
+        .filter(|metric| !metric.is_empty())
         .collect::<Vec<_>>();
+    if enabled.is_empty() {
+        bail!("至少启用一个 MT 指标：bleu、chrf、chrfpp 或 cometkiwi");
+    }
+
+    let wants_ref = enabled
+        .iter()
+        .any(|metric| matches!(metric.as_str(), "bleu" | "chrf" | "chrfpp"));
+    let wants_source = enabled.iter().any(|metric| metric == "cometkiwi");
+
+    if wants_ref && reference.is_none() {
+        bail!("启用 BLEU/chrF/chrF++ 时必须提供 --reference TXT");
+    }
+    if wants_source && source.is_none() {
+        bail!("启用 COMETKiwi 时必须提供 --source TXT");
+    }
+
+    let samples = read_mt_txt_set(source.as_deref(), reference.as_deref(), &hypothesis)
+        .context("读取 MT TXT 输入失败")?;
+
     let config = MtEvaluationConfig {
         bleu: enabled
             .iter()
@@ -256,6 +285,7 @@ fn run_mt(
     {
         bail!("至少启用一个 MT 指标：bleu、chrf、chrfpp 或 cometkiwi");
     }
+
     let (results, summary) = evaluate_mt_samples(&samples, &config).context("MT 评测失败")?;
     let report = MtEvaluationReport {
         schema_version: REPORT_SCHEMA_VERSION.to_owned(),
@@ -301,32 +331,52 @@ fn format_metric(value: Option<f64>) -> String {
         .map(|value| format!("{value:.4}"))
         .unwrap_or_else(|| "N/A".to_owned())
 }
+
 #[allow(clippy::too_many_arguments)]
 fn run_asr(
-    input: Option<PathBuf>,
-    reference: Option<PathBuf>,
-    hypothesis: Option<PathBuf>,
-    unit: UnitArg,
+    reference: PathBuf,
+    hypothesis: PathBuf,
+    language_arg: LanguageArg,
+    entities_path: Option<PathBuf>,
     output: Option<PathBuf>,
     format: Option<OutputFormat>,
     lowercase: bool,
     keep_spaces: bool,
     remove_punctuation: bool,
 ) -> Result<()> {
-    let samples = load_samples(
-        input.as_deref(),
-        reference.as_deref(),
-        hypothesis.as_deref(),
-    )?;
-    let mut config = AsrEvaluationConfig {
-        unit: unit.into(),
-        ..AsrEvaluationConfig::default()
+    let samples =
+        read_asr_txt_pair(&reference, &hypothesis).context("读取双 TXT 输入失败")?;
+
+    let language = match language_arg {
+        LanguageArg::Chinese => AsrLanguage::Chinese,
+        LanguageArg::English => AsrLanguage::English,
     };
-    config.normalization.lowercase = lowercase;
-    config.normalization.ignore_spaces = !keep_spaces;
-    config.normalization.remove_punctuation = remove_punctuation;
+    let mut config = AsrEvaluationConfig {
+        language,
+        unit: language.unit(),
+        normalization: language.default_normalization(),
+        alignment: AlignmentConfig::default(),
+    };
+    // 显式 flag 覆盖语言默认正规化
+    if lowercase {
+        config.normalization.lowercase = true;
+    }
+    if keep_spaces {
+        config.normalization.ignore_spaces = false;
+    }
+    if remove_punctuation {
+        config.normalization.remove_punctuation = true;
+    }
+
+    let entities = match entities_path {
+        Some(path) => Some(read_entity_lexicon(&path).with_context(|| {
+            format!("读取实体词典失败：{}", path.display())
+        })?),
+        None => None,
+    };
+
     let (results, summary) =
-        evaluate_samples(&samples, &config, None).context("ASR 评测失败")?;
+        evaluate_samples(&samples, &config, entities.as_deref()).context("ASR 评测失败")?;
     let diagnostics = results
         .iter()
         .filter(|result| result.reference_units == 0 && result.hypothesis_units > 0)
@@ -368,22 +418,6 @@ fn run_asr(
     Ok(())
 }
 
-fn load_samples(
-    input: Option<&Path>,
-    reference: Option<&Path>,
-    hypothesis: Option<&Path>,
-) -> Result<Vec<AsrSample>> {
-    if input.is_some() {
-        bail!("已不再支持 --input CSV/JSONL；请使用 --reference 与 --hypothesis 双 TXT");
-    }
-    match (reference, hypothesis) {
-        (Some(reference), Some(hypothesis)) => {
-            read_asr_txt_pair(reference, hypothesis).context("读取双 TXT 输入失败")
-        }
-        _ => bail!("必须同时提供 --reference 和 --hypothesis"),
-    }
-}
-
 fn format_from_path(path: &Path) -> Option<OutputFormat> {
     match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "json" => Some(OutputFormat::Json),
@@ -407,16 +441,6 @@ fn print_summary(report: &EvaluationReport) {
         report.summary.deletions,
         report.summary.insertions
     );
-}
-
-impl From<UnitArg> for AsrUnit {
-    fn from(value: UnitArg) -> Self {
-        match value {
-            UnitArg::Char => Self::Character,
-            UnitArg::Word => Self::Word,
-            UnitArg::Grapheme => Self::Grapheme,
-        }
-    }
 }
 
 impl From<BleuTokenizerArg> for BleuTokenizer {
