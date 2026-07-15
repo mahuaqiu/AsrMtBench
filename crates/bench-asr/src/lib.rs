@@ -79,6 +79,9 @@ pub fn evaluate_samples(
         deletions: 0,
         insertions: 0,
         error_rate: None,
+        error_sentences: 0,
+        sentence_error_rate: None,
+        entity: None,
     };
 
     for sample in samples {

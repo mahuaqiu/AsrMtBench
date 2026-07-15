@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const REPORT_SCHEMA_VERSION: &str = "1";
+pub const REPORT_SCHEMA_VERSION: &str = "2";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AsrSample {
@@ -18,6 +18,56 @@ pub enum AsrUnit {
     Word,
     Character,
     Grapheme,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AsrLanguage {
+    Chinese,
+    English,
+}
+
+impl AsrLanguage {
+    pub fn unit(self) -> AsrUnit {
+        match self {
+            Self::Chinese => AsrUnit::Character,
+            Self::English => AsrUnit::Word,
+        }
+    }
+
+    pub fn default_normalization(self) -> NormalizationConfig {
+        match self {
+            Self::Chinese => NormalizationConfig {
+                unicode: UnicodeNormalizationForm::Nfc,
+                lowercase: false,
+                trim: true,
+                collapse_whitespace: true,
+                remove_punctuation: false,
+                ignore_spaces: true,
+            },
+            Self::English => NormalizationConfig {
+                unicode: UnicodeNormalizationForm::Nfc,
+                lowercase: true,
+                trim: true,
+                collapse_whitespace: true,
+                remove_punctuation: false,
+                ignore_spaces: false,
+            },
+        }
+    }
+
+    pub fn error_rate_label(self) -> &'static str {
+        match self {
+            Self::Chinese => "字错率 CER",
+            Self::English => "词错率 WER",
+        }
+    }
+
+    pub fn units_label(self) -> &'static str {
+        match self {
+            Self::Chinese => "总字数",
+            Self::English => "总词数",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -65,6 +115,7 @@ impl Default for AlignmentConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AsrEvaluationConfig {
+    pub language: AsrLanguage,
     pub unit: AsrUnit,
     pub normalization: NormalizationConfig,
     pub alignment: AlignmentConfig,
@@ -72,12 +123,37 @@ pub struct AsrEvaluationConfig {
 
 impl Default for AsrEvaluationConfig {
     fn default() -> Self {
+        let language = AsrLanguage::Chinese;
         Self {
-            unit: AsrUnit::Character,
-            normalization: NormalizationConfig::default(),
+            language,
+            unit: language.unit(),
+            normalization: language.default_normalization(),
             alignment: AlignmentConfig::default(),
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EntityCount {
+    pub entity: String,
+    pub reference_count: usize,
+    pub hypothesis_count: usize,
+    pub tp: usize,
+    pub fp: usize,
+    #[serde(rename = "fn")]
+    pub fn_: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EntityMetrics {
+    pub precision: Option<f64>,
+    pub recall: Option<f64>,
+    pub f1: Option<f64>,
+    pub tp: usize,
+    pub fp: usize,
+    #[serde(rename = "fn")]
+    pub fn_: usize,
+    pub per_entity: Vec<EntityCount>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -132,6 +208,9 @@ pub struct EvaluationSummary {
     pub deletions: usize,
     pub insertions: usize,
     pub error_rate: Option<f64>,
+    pub error_sentences: usize,
+    pub sentence_error_rate: Option<f64>,
+    pub entity: Option<EntityMetrics>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
