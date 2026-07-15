@@ -473,7 +473,7 @@ fn run_asr(
     };
     let _ = sender.send(WorkerMessage::Progress("正在计算 ASR 对齐...".to_owned()));
     let (results, summary) =
-        evaluate_asr_samples(&samples, &config).map_err(|error| error.to_string())?;
+        evaluate_asr_samples(&samples, &config, None).map_err(|error| error.to_string())?;
     if let Some(output) = output {
         let report = bench_core::EvaluationReport {
             schema_version: REPORT_SCHEMA_VERSION.to_owned(),

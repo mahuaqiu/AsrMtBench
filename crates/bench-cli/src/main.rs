@@ -337,7 +337,8 @@ fn run_asr(
     config.normalization.lowercase = lowercase;
     config.normalization.ignore_spaces = !keep_spaces;
     config.normalization.remove_punctuation = remove_punctuation;
-    let (results, summary) = evaluate_samples(&samples, &config).context("ASR 评测失败")?;
+    let (results, summary) =
+        evaluate_samples(&samples, &config, None).context("ASR 评测失败")?;
     let diagnostics = results
         .iter()
         .filter(|result| result.reference_units == 0 && result.hypothesis_units > 0)
