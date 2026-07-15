@@ -4,41 +4,68 @@
 
 AsrMtBench 是本地 ASR/MT 文本评测工具。它评测已有的识别文本和翻译文本，不执行音频转写或机器翻译生成。纯 Rust 的 ASR、BLEU、chrF 和 chrF++ 指标不需要 Python。
 
+ASR 固定输出：
+
+- 字错率 CER（中文）/ 词错率 WER（英文）
+- 句错率 SER
+- 专有名词 Entity Precision / Recall / F1（可选实体词典）
+
 COMETKiwi 当前是实验性 Marian 适配器。使用它前，需要用户自行取得模型、运行时并确认 `CC BY-NC-SA 4.0` 许可；模型权重和运行时不包含在默认发布包中。
+
+## 输入输出
+
+- **输入**：仅 UTF-8 TXT。ASR 为标准/识别双文件（可选实体词典，一行一词）；MT 按指标动态提供 source/reference/hypothesis。
+- **输出**：HTML / JSON。GUI 只自动写 HTML 到文件夹（默认 `reports/`，自动文件名）。不再提供 CSV/JSONL。
 
 ## CLI 示例
 
-评测中文 CER 并生成 HTML：
+评测中文 ASR（CER + SER + 可选 Entity）并生成 HTML：
 
 ```powershell
-.\asrmtbench.exe asr --reference .\samples\asr-reference.txt --hypothesis .\samples\asr-hypothesis.txt --unit char --output .\report.html
+.\asrmtbench.exe asr --reference .\samples\asr-reference.txt --hypothesis .\samples\asr-hypothesis.txt --language chinese --entities .\samples\entities.txt --output .\reports\asr-report.html
 ```
 
-评测 MT 字面指标并生成 JSON：
+评测英文 ASR：
 
 ```powershell
-.\asrmtbench.exe mt --input .\samples\mt.jsonl --metrics bleu,chrf,chrfpp --bleu-tokenizer zh --output .\mt-report.json
+.\asrmtbench.exe asr --reference .\ref.txt --hypothesis .\hyp.txt --language english --format json
 ```
 
-ASR 推荐使用两个 UTF-8 TXT 文件：标准文本和识别文本逐行对应，行数必须一致；也兼容包含 `id`、`reference`、`hypothesis` 的 CSV 或 JSONL。MT 输入文件支持 CSV 和 JSONL。MT CSV 至少包含 `id`、`hypothesis`，需要 BLEU/chrF 时还要包含 `reference` 或 `reference_2` 等列；JSONL 可以使用 `references` 数组。启用 COMETKiwi 时必须提供 `source`。
+评测 MT 字面指标：
+
+```powershell
+.\asrmtbench.exe mt --source .\samples\mt-source.txt --reference .\samples\mt-reference.txt --hypothesis .\samples\mt-hypothesis.txt --metrics bleu,chrf --bleu-tokenizer zh --output .\reports\mt-report.json
+```
+
+MT 规则：
+
+- 启用 BLEU/chrF/chrF++ 时必须提供 `--reference`
+- 启用 COMETKiwi 时必须提供 `--source`
+- `--hypothesis` 始终必填
 
 ## GUI 使用
 
-启动 `asrmtbench-gui.exe`，在 ASR 页面分别点击“浏览”选择标准文本 TXT 和识别文本 TXT；也可以展开高级选项选择 CSV/JSONL。MT 页面使用“浏览”选择输入文件。选择指标后点击运行。结果可以按扩展名导出为 JSON、CSV 或 HTML。运行任务在后台执行，停止操作会保留已经完成的结果。 Windows 版本启动时会优先加载系统中的微软雅黑、黑体或宋体作为中文字体；GUI 版本使用 Windows GUI 子系统，不应额外出现 CMD 黑框。
+1. 启动 `asrmtbench-gui.exe`（默认窗口约 1280×800，浅色靛蓝主题）。
+2. ASR：选择语言（中文/英文）→ 标准 TXT → 识别 TXT → 可选实体词典 → 输出文件夹（可不选，默认 `reports/`）。
+3. MT：勾选指标 → 按提示选择 TXT → 输出文件夹。
+4. 点击运行。结果区显示五张指标卡（CER/WER、SER、Entity F1、总字/词数、总句数）与整段对照（只标替换/漏识/多识）。
+5. 报告自动写入所选文件夹（或默认 `reports/`），状态栏显示绝对路径。
 
+Windows 版本启动时会优先加载系统中的微软雅黑、黑体或宋体；GUI 使用 Windows GUI 子系统，不应额外出现 CMD 黑框。
 
-## ASR 评测单位
+## ASR 指标说明
 
-- 字符 CER：按 Unicode 字符计数，适合中文等常见文本。
-- 单词 WER：按空白分隔的词计数，适合英文等空格分词语言。
-- 字素 CER：按用户感知的最小字符单元计数，例如带组合音标的字母或完整 emoji；中文通常与字符相同。
+- **语言**：中文按 Unicode 字符算字错率 CER；英文按空白分词算词错率 WER。界面不再暴露字符/单词/字素三选一。
+- **SER**：该句错误率 `> 0` 或不可算（如空参考）计为错误句；`SER = 错误句数 / 总句数`。
+- **Entity**：整份语料统计；中文连续子串、英文整词；输出 P/R/F1。未提供词典时显示 `—`。
+- 错误率公式：`(S + D + I) / reference_units`，标准文本为空时显示 `N/A`。
 
 ## 报告说明
 
-- ASR 错误率为 `(S + D + I) / reference_units`，标准文本为空时显示 `N/A`。
 - BLEU、chrF 和 chrF++ 以 0 到 100 的分数输出。
-- COMETKiwi 以 0 到 1 的逐句分数输出，并在配置中保留模型目录、运行时和许可确认状态。
-- HTML 报告为单文件，可以离线打开；用户文本会进行 HTML 转义。
+- COMETKiwi 以 0 到 1 的逐句分数输出。
+- HTML 报告为单文件，可离线打开；用户文本会进行 HTML 转义。
+- 汇总卡含总字/词数与总句数，不含独立“样本数”卡。
 
 ## 隐私与发布包
 

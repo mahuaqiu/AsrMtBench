@@ -38,8 +38,8 @@ cargo test -p bench-mt zh_tokenizer
 cargo fmt --all
 
 # 本地运行 CLI
-cargo run -p asrmtbench -- asr --reference samples/asr-reference.txt --hypothesis samples/asr-hypothesis.txt --unit char --output report.html
-cargo run -p asrmtbench -- mt --input samples/mt.jsonl --metrics bleu,chrf,chrfpp --bleu-tokenizer zh --output mt-report.json
+cargo run -p asrmtbench -- asr --reference samples/asr-reference.txt --hypothesis samples/asr-hypothesis.txt --language chinese --entities samples/entities.txt --output reports/asr-report.html
+cargo run -p asrmtbench -- mt --source samples/mt-source.txt --reference samples/mt-reference.txt --hypothesis samples/mt-hypothesis.txt --metrics bleu,chrf --bleu-tokenizer zh --output reports/mt-report.json
 
 # 本地运行 GUI
 cargo run -p asrmtbench-gui
@@ -66,11 +66,11 @@ bench-cli ─┘
 |---|---|---|
 | `bench-core` | `bench-core` | 公共数据模型、配置、报告结构（无算法） |
 | `bench-text` | `bench-text` | 正规化、ASR 切分（字/词/字素） |
-| `bench-asr` | `bench-asr` | CER/WER、Levenshtein 对齐、S/D/I 统计 |
+| `bench-asr` | `bench-asr` | CER/WER、SER、Entity P/R/F1、Levenshtein 对齐、S/D/I 统计 |
 | `bench-mt` | `bench-mt` | BLEU / chrF / chrF++，并编排 COMETKiwi |
 | `bench-marian` | `bench-marian` | COMETKiwi Marian 子进程适配器（实验性） |
-| `bench-io` | `bench-io` | TXT 双文件 / CSV / JSONL 导入 |
-| `bench-report` | `bench-report` | HTML / JSON / CSV 导出 |
+| `bench-io` | `bench-io` | 仅 TXT 导入（ASR 双文件 + 实体词典 + MT 动态 TXT） |
+| `bench-report` | `bench-report` | HTML / JSON 导出 |
 | `bench-cli` | **`asrmtbench`** | CLI 入口 |
 | `bench-gui` | **`asrmtbench-gui`** | egui 工作台；Windows 下 `windows_subsystem = "windows"` |
 
@@ -80,7 +80,7 @@ bench-cli ─┘
 
 1. **IO**：`bench-io` 读入 `AsrSample` / `MtSample`
 2. **评测**：`bench_asr::evaluate_samples` 或 `bench_mt::evaluate_samples`
-3. **报告**：`bench-report` 写出 `EvaluationReport` / `MtEvaluationReport`（`schema_version = "1"`）
+3. **报告**：`bench-report` 写出 `EvaluationReport` / `MtEvaluationReport`（`schema_version = "2"`）
 
 改指标定义、输入字段语义或报告 schema 前，先更新 `docs/IMPLEMENTATION_PLAN.md`。
 
@@ -90,6 +90,9 @@ bench-cli ─┘
 
 - 中文 CER 按 **Unicode 字符**（`.chars()`），禁止按字节 `.len()`/`.bytes()` 计数。
 - 英文 WER 按 Unicode 空白分词。
+- 产品面用 **语言**（中文/英文）选择单位，不暴露字符/单词/字素三选一。
+- 语料级 SER：句 `error_rate > 0` 或 `None` 计错；`SER = 错误句数 / 总句数`。
+- Entity：可选全局词典，整库计数；中文子串 / 英文整词；输出 P/R/F1。
 - 错误率：`(S + D + I) / N`，允许 >100%；参考为空且 hyp 非空时 `error_rate = null`（不用 infinity）。
 - 语料级用 **微平均** `sum(S+D+I)/sum(N)`。
 - 对齐回溯固定优先级：`正确 > 替换 > 删除 > 插入`（有单测锁定）。
@@ -111,21 +114,23 @@ bench-cli ─┘
 
 ### 输入格式
 
-- ASR 推荐：UTF-8 TXT 双文件（行对齐）；也支持 CSV/JSONL（`id,reference,hypothesis`）。
-- MT：CSV/JSONL；BLEU/chrF 需要 `reference`/`references`；COMETKiwi 需要 `source`。
-- 额外列进 `metadata`，不得静默丢弃。
+- ASR：UTF-8 TXT 双文件（行对齐）+ 可选 `entities.txt`（一行一词）。
+- MT：UTF-8 TXT；BLEU/chrF 需要 reference；COMETKiwi 需要 source；hypothesis 必填。
+- 不再支持 CSV/JSONL 输入与 CSV 导出。
 
 ## GUI 注意点
 
-- 后台线程跑评测；支持取消，取消后保留已完成结果。
+- 浅色靛蓝主题；左配置约 30%，右结果区五卡（CER/WER、SER、Entity、总字/词数、总句数）。
+- 输出只选文件夹，默认 `reports/`，自动生成 HTML。
+- 后台线程跑评测；支持取消。
 - Windows 启动时加载系统中文字体（微软雅黑/黑体/宋体等）。
 - GUI 子系统下不应弹出额外控制台窗口。
 
 ## 测试与样例
 
 - 单元测试分布在各库 `src/lib.rs` 的 `#[cfg(test)]` 模块（无顶层 `tests/` 集成目录）。
-- 样例数据：`samples/asr-reference.txt`、`samples/asr-hypothesis.txt`、`samples/asr.csv`、`samples/mt.jsonl`。
-- 修改对齐优先级、tokenizer、平滑、正规化默认值，必须补/改对应单测。
+- 样例数据：`samples/asr-reference.txt`、`samples/asr-hypothesis.txt`、`samples/entities.txt`、`samples/mt-*.txt`。
+- 修改对齐优先级、tokenizer、平滑、正规化默认值、SER/Entity 规则，必须补/改对应单测。
 
 ## 文档索引
 

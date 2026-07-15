@@ -432,10 +432,27 @@ fn print_summary(report: &EvaluationReport) {
         .error_rate
         .map(|value| format!("{:.2}%", value * 100.0))
         .unwrap_or_else(|| "N/A".to_owned());
+    let ser = report
+        .summary
+        .sentence_error_rate
+        .map(|value| format!("{:.2}%", value * 100.0))
+        .unwrap_or_else(|| "N/A".to_owned());
+    let entity_f1 = report
+        .summary
+        .entity
+        .as_ref()
+        .and_then(|entity| entity.f1)
+        .map(|value| format!("{value:.3}"))
+        .unwrap_or_else(|| "—".to_owned());
     eprintln!(
-        "完成：{} 条样本，错误率 {}，C={} S={} D={} I={}",
+        "完成：{} 句，{} {}，SER {}，Entity F1 {}，{} {}，C={} S={} D={} I={}",
         report.summary.total_samples,
+        report.config.language.error_rate_label(),
         rate,
+        ser,
+        entity_f1,
+        report.config.language.units_label(),
+        report.summary.total_reference_units,
         report.summary.correct,
         report.summary.substitutions,
         report.summary.deletions,
