@@ -344,8 +344,7 @@ fn run_asr(
     keep_spaces: bool,
     remove_punctuation: bool,
 ) -> Result<()> {
-    let samples =
-        read_asr_txt_pair(&reference, &hypothesis).context("读取双 TXT 输入失败")?;
+    let samples = read_asr_txt_pair(&reference, &hypothesis).context("读取双 TXT 输入失败")?;
 
     let language = match language_arg {
         LanguageArg::Chinese => AsrLanguage::Chinese,
@@ -369,9 +368,10 @@ fn run_asr(
     }
 
     let entities = match entities_path {
-        Some(path) => Some(read_entity_lexicon(&path).with_context(|| {
-            format!("读取实体词典失败：{}", path.display())
-        })?),
+        Some(path) => Some(
+            read_entity_lexicon(&path)
+                .with_context(|| format!("读取实体词典失败：{}", path.display()))?,
+        ),
         None => None,
     };
 

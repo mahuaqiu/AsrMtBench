@@ -1,4 +1,4 @@
-﻿use bench_core::{AlignmentOperation, EvaluationReport};
+use bench_core::{AlignmentOperation, EvaluationReport};
 
 pub fn render(report: &EvaluationReport) -> String {
     let lang = report.config.language;
@@ -51,8 +51,7 @@ h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
     );
     let (entity_value, entity_sub) = match &report.summary.entity {
         Some(e) => (
-            e.f1
-                .map(|v| format!("{v:.3}"))
+            e.f1.map(|v| format!("{v:.3}"))
                 .unwrap_or_else(|| "—".to_owned()),
             format!(
                 "P {} · R {}",
@@ -66,13 +65,7 @@ h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
         ),
         None => ("—".to_owned(), "未提供实体词典".to_owned()),
     };
-    card(
-        &mut html,
-        "Entity F1",
-        &entity_value,
-        &entity_sub,
-        "entity",
-    );
+    card(&mut html, "Entity F1", &entity_value, &entity_sub, "entity");
     card(
         &mut html,
         units_label,
@@ -89,7 +82,9 @@ h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
     );
     html.push_str("</section>");
 
-    html.push_str("<div class=\"pair-block\"><div class=\"hint\">整段对照 · 上原文 · 下识别 · 仅标错误</div>");
+    html.push_str(
+        "<div class=\"pair-block\"><div class=\"hint\">整段对照 · 上原文 · 下识别 · 仅标错误</div>",
+    );
     for (index, sample) in report.samples.iter().enumerate() {
         if index > 0 {
             html.push_str("<div class=\"sep\"></div>");
@@ -139,13 +134,19 @@ fn render_pair_lines(sample: &bench_core::AsrSampleResult) -> (String, String) {
                 hypothesis,
             } => {
                 ref_line.push_str(&format!("<span class=\"sub\">{}</span>", escape(reference)));
-                hyp_line.push_str(&format!("<span class=\"sub\">{}</span>", escape(hypothesis)));
+                hyp_line.push_str(&format!(
+                    "<span class=\"sub\">{}</span>",
+                    escape(hypothesis)
+                ));
             }
             AlignmentOperation::Delete { reference } => {
                 ref_line.push_str(&format!("<span class=\"del\">{}</span>", escape(reference)));
             }
             AlignmentOperation::Insert { hypothesis } => {
-                hyp_line.push_str(&format!("<span class=\"ins\">{}</span>", escape(hypothesis)));
+                hyp_line.push_str(&format!(
+                    "<span class=\"ins\">{}</span>",
+                    escape(hypothesis)
+                ));
             }
         }
     }

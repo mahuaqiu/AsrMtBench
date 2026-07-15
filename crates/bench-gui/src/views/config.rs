@@ -10,12 +10,7 @@ use crate::{
 };
 
 pub fn show(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
-    ui.label(
-        RichText::new("任务配置")
-            .color(PRIMARY)
-            .strong()
-            .size(13.0),
-    );
+    ui.label(RichText::new("任务配置").color(PRIMARY).strong().size(13.0));
     ui.add_space(8.0);
     match app.task {
         TaskKind::Asr => draw_asr(ui, app),
@@ -30,8 +25,18 @@ pub fn show(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
 fn draw_asr(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
     ui.label(RichText::new("评测语言").color(TEXT_MUTED).strong());
     ui.horizontal(|ui| {
-        language_chip(ui, &mut app.language, AsrLanguage::Chinese, "中文 · 字错率 CER");
-        language_chip(ui, &mut app.language, AsrLanguage::English, "英文 · 词错率 WER");
+        language_chip(
+            ui,
+            &mut app.language,
+            AsrLanguage::Chinese,
+            "中文 · 字错率 CER",
+        );
+        language_chip(
+            ui,
+            &mut app.language,
+            AsrLanguage::English,
+            "英文 · 词错率 WER",
+        );
     });
     ui.label(
         RichText::new("不再选择字符/单词/字素；由语言自动决定切分单位")
@@ -78,11 +83,7 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
             })
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut app.bleu_tokenizer, BleuTokenizer::None, "none");
-                ui.selectable_value(
-                    &mut app.bleu_tokenizer,
-                    BleuTokenizer::ThirteenA,
-                    "13a",
-                );
+                ui.selectable_value(&mut app.bleu_tokenizer, BleuTokenizer::ThirteenA, "13a");
                 ui.selectable_value(&mut app.bleu_tokenizer, BleuTokenizer::Zh, "zh");
             });
     }
@@ -104,12 +105,7 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
     }
 }
 
-fn language_chip(
-    ui: &mut egui::Ui,
-    current: &mut AsrLanguage,
-    value: AsrLanguage,
-    label: &str,
-) {
+fn language_chip(ui: &mut egui::Ui, current: &mut AsrLanguage, value: AsrLanguage, label: &str) {
     let selected = *current == value;
     let button = if selected {
         egui::Button::new(RichText::new(label).color(PRIMARY).strong()).fill(PRIMARY_SOFT)

@@ -6,19 +6,14 @@ use eframe::egui::{self, Color32, FontId, RichText, TextFormat};
 use crate::{
     app::{TaskKind, WorkbenchApp},
     theme::{
-        ACCENT_ENTITY, ACCENT_SER, BG_PANEL, BORDER, ERR_DEL_BG, ERR_DEL_FG, ERR_INS_BG, ERR_INS_FG,
-        ERR_SUB_BG, ERR_SUB_FG, PRIMARY, TEXT, TEXT_MUTED,
+        ACCENT_ENTITY, ACCENT_SER, BG_PANEL, BORDER, ERR_DEL_BG, ERR_DEL_FG, ERR_INS_BG,
+        ERR_INS_FG, ERR_SUB_BG, ERR_SUB_FG, PRIMARY, TEXT, TEXT_MUTED,
     },
     widgets::metric_card,
 };
 
 pub fn show(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
-    ui.label(
-        RichText::new("评测结果")
-            .color(PRIMARY)
-            .strong()
-            .size(13.0),
-    );
+    ui.label(RichText::new("评测结果").color(PRIMARY).strong().size(13.0));
     ui.add_space(8.0);
     if app.running {
         ui.add(egui::ProgressBar::new(app.progress).show_percentage());
@@ -64,13 +59,7 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
         };
 
         ui.columns(5, |columns| {
-            metric_card(
-                &mut columns[0],
-                error_label,
-                &error_value,
-                &sdi,
-                PRIMARY,
-            );
+            metric_card(&mut columns[0], error_label, &error_value, &sdi, PRIMARY);
             metric_card(
                 &mut columns[1],
                 "句错率 SER",
@@ -159,7 +148,9 @@ fn draw_pair(ui: &mut egui::Ui, sample: &AsrSampleResult) {
     });
 }
 
-fn build_alignment_jobs(sample: &AsrSampleResult) -> (egui::text::LayoutJob, egui::text::LayoutJob) {
+fn build_alignment_jobs(
+    sample: &AsrSampleResult,
+) -> (egui::text::LayoutJob, egui::text::LayoutJob) {
     let mut ref_job = egui::text::LayoutJob::default();
     let mut hyp_job = egui::text::LayoutJob::default();
     let font = FontId::proportional(15.0);
@@ -170,7 +161,15 @@ fn build_alignment_jobs(sample: &AsrSampleResult) -> (egui::text::LayoutJob, egu
                 reference,
                 hypothesis,
             } => {
-                append(&mut ref_job, reference, TEXT, Color32::TRANSPARENT, false, false, &font);
+                append(
+                    &mut ref_job,
+                    reference,
+                    TEXT,
+                    Color32::TRANSPARENT,
+                    false,
+                    false,
+                    &font,
+                );
                 append(
                     &mut hyp_job,
                     hypothesis,

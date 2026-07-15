@@ -2,13 +2,7 @@ use eframe::egui::{self, Color32, Rounding, Sense, Stroke, Vec2};
 
 use crate::theme::{BG_PANEL, BORDER, TEXT_MUTED};
 
-pub fn metric_card(
-    ui: &mut egui::Ui,
-    label: &str,
-    value: &str,
-    subtitle: &str,
-    accent: Color32,
-) {
+pub fn metric_card(ui: &mut egui::Ui, label: &str, value: &str, subtitle: &str, accent: Color32) {
     let size = Vec2::new(ui.available_width(), 86.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter_at(rect);

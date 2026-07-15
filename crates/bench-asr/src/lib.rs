@@ -1,6 +1,6 @@
 use bench_core::{
-    AlignmentCell, AlignmentOperation, AsrEvaluationConfig, AsrLanguage, AsrSample, AsrSampleResult,
-    EntityCount, EntityMetrics, EvaluationSummary,
+    AlignmentCell, AlignmentOperation, AsrEvaluationConfig, AsrLanguage, AsrSample,
+    AsrSampleResult, EntityCount, EntityMetrics, EvaluationSummary,
 };
 use bench_text::{normalize_text, tokenize};
 use thiserror::Error;
@@ -444,7 +444,10 @@ mod tests {
         // 识别：我从北京飞往上海见华未的客户 / 南京天气很好 / 今天去上海开会
         // 实体：北京 上海 华为 → TP=3 FN=2 FP=0 → P=1 R=0.6 F1=0.75
         let samples = vec![
-            sample("我从北京飞往上海见华为的客户", "我从北京飞往上海见华未的客户"),
+            sample(
+                "我从北京飞往上海见华为的客户",
+                "我从北京飞往上海见华未的客户",
+            ),
             sample("北京天气很好", "南京天气很好"),
             sample("今天去上海开会", "今天去上海开会"),
         ];
