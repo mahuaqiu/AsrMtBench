@@ -60,7 +60,6 @@ pub struct MtJob {
     pub bleu_tokenizer: BleuTokenizer,
     pub cometkiwi_model_dir: String,
     pub cometkiwi_runtime: String,
-    pub cometkiwi_license_acknowledged: bool,
     pub output_dir: String,
 }
 
@@ -194,7 +193,7 @@ fn run_mt(
             expected_runtime_version: None,
             startup_timeout_ms: 30_000,
             batch_timeout_ms: 120_000,
-            license_acknowledged: job.cometkiwi_license_acknowledged,
+            license_acknowledged: true,
         }),
     };
     let _ = sender.send(WorkerMessage::Progress("正在计算 MT 指标...".to_owned()));

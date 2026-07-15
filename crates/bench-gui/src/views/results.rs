@@ -298,7 +298,7 @@ fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
                 &mut columns[2],
                 "COMETKiwi",
                 &format_metric(summary.cometkiwi),
-                "0–1 实验性",
+                "0–1",
                 ACCENT_ENTITY,
             );
         });

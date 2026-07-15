@@ -8,7 +8,7 @@ use eframe::egui::{self, RichText};
 use crate::{
     app::{TaskKind, WorkbenchApp},
     theme::{
-        self, BG_SOFT, BORDER, PRIMARY, PRIMARY_BORDER, PRIMARY_SOFT, TEXT, TEXT_MUTED, TEXT_SUB,
+        self, BG_SOFT, BORDER, PRIMARY, PRIMARY_BORDER, PRIMARY_SOFT, TEXT, TEXT_MUTED,
     },
     widgets::{file_row, folder_row},
 };
@@ -115,7 +115,7 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
     ui.label(RichText::new("指标").color(TEXT_MUTED).strong().size(12.0));
     ui.checkbox(&mut app.metrics_bleu, "BLEU");
     ui.checkbox(&mut app.metrics_chrfpp, "chrF++");
-    ui.checkbox(&mut app.metrics_cometkiwi, "COMETKiwi（实验性）");
+    ui.checkbox(&mut app.metrics_cometkiwi, "COMETKiwi");
 
     ui.add_space(10.0);
     if need_src {
@@ -138,15 +138,6 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
         );
         file_row(ui, "模型目录", &mut app.cometkiwi_model_dir);
         file_row(ui, "Marian 运行时", &mut app.cometkiwi_runtime);
-        ui.checkbox(
-            &mut app.cometkiwi_license_acknowledged,
-            "已阅读 CC BY-NC-SA 4.0 许可",
-        );
-        ui.label(
-            RichText::new("实验性能力；权威分数比对未完成")
-                .small()
-                .color(TEXT_SUB),
-        );
     }
 }
 

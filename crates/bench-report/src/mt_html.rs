@@ -65,7 +65,7 @@ h1{color:var(--primary);font-size:22px;margin:0;font-weight:700}
         &mut html,
         "COMETKiwi",
         &format_metric(report.summary.cometkiwi),
-        "0–1 实验性",
+        "0–1",
         if report.summary.cometkiwi.is_some() {
             "entity"
         } else {
