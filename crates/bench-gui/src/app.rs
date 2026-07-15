@@ -243,29 +243,59 @@ impl WorkbenchApp {
     fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
             ui.heading(RichText::new("AsrMtBench").color(PRIMARY).strong());
-            ui.separator();
+            ui.add_space(10.0);
+
+            // 分段切换，贴近设计稿胶囊样式
             let previous = self.task;
-            ui.selectable_value(&mut self.task, TaskKind::Asr, "ASR");
-            ui.selectable_value(&mut self.task, TaskKind::Mt, "MT");
+            egui::Frame::none()
+                .fill(theme::BG_APP)
+                .rounding(egui::Rounding::same(8.0))
+                .inner_margin(egui::Margin::same(3.0))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        segment_button(ui, &mut self.task, TaskKind::Asr, "ASR");
+                        segment_button(ui, &mut self.task, TaskKind::Mt, "MT");
+                    });
+                });
             if self.task != previous {
                 self.clear_results();
             }
-            ui.separator();
-            if ui
-                .add_enabled(!self.running, egui::Button::new("▶ 运行").fill(PRIMARY))
-                .clicked()
-            {
-                self.start(ctx);
-            }
-            if ui
-                .add_enabled(self.running, egui::Button::new("停止"))
-                .clicked()
-            {
-                if let Some(cancel) = &self.cancel {
-                    cancel.store(true, Ordering::Relaxed);
+
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new("Windows 本地评测工作台")
+                    .color(theme::TEXT_MUTED)
+                    .size(12.0),
+            );
+
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .add_enabled(
+                        self.running,
+                        egui::Button::new(RichText::new("停止").color(theme::TEXT_MUTED))
+                            .fill(theme::BG_APP)
+                            .min_size(egui::vec2(72.0, 32.0)),
+                    )
+                    .clicked()
+                {
+                    if let Some(cancel) = &self.cancel {
+                        cancel.store(true, Ordering::Relaxed);
+                    }
+                    self.status = "正在请求取消...".to_owned();
                 }
-                self.status = "正在请求取消...".to_owned();
-            }
+                ui.add_space(6.0);
+                let run = egui::Button::new(
+                    RichText::new("▶  运行")
+                        .color(egui::Color32::WHITE)
+                        .strong()
+                        .size(14.0),
+                )
+                .fill(PRIMARY)
+                .min_size(egui::vec2(96.0, 32.0));
+                if ui.add_enabled(!self.running, run).clicked() {
+                    self.start(ctx);
+                }
+            });
         });
     }
 
@@ -276,6 +306,21 @@ impl WorkbenchApp {
         self.mt_summary = None;
         self.progress = 0.0;
         self.status = "已切换任务，结果已清空".to_owned();
+    }
+}
+
+fn segment_button(ui: &mut egui::Ui, current: &mut TaskKind, value: TaskKind, label: &str) {
+    let selected = *current == value;
+    let (fill, text) = if selected {
+        (PRIMARY, egui::Color32::WHITE)
+    } else {
+        (egui::Color32::TRANSPARENT, theme::TEXT_MUTED)
+    };
+    let button = egui::Button::new(RichText::new(label).color(text).strong())
+        .fill(fill)
+        .min_size(egui::vec2(64.0, 28.0));
+    if ui.add(button).clicked() {
+        *current = value;
     }
 }
 

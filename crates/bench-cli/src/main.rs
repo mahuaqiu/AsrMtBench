@@ -445,7 +445,7 @@ fn print_summary(report: &EvaluationReport) {
         .map(|value| format!("{value:.3}"))
         .unwrap_or_else(|| "—".to_owned());
     eprintln!(
-        "完成：{} 句，{} {}，SER {}，Entity F1 {}，{} {}，C={} S={} D={} I={}",
+        "完成：{} 句，{} {}，SER {}，Entity F1 {}，{} {}，正确={} 替换={} 漏识={} 多识={}",
         report.summary.total_samples,
         report.config.language.error_rate_label(),
         rate,

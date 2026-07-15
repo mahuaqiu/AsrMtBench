@@ -6,38 +6,64 @@ pub fn render(report: &EvaluationReport) -> String {
     let units_label = lang.units_label();
     let mut html = String::from(
         r#"<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AsrMtBench ASR 评测报告</title><style>
-body{font-family:system-ui,Segoe UI,sans-serif;color:#0F172A;background:#F1F5F9;margin:0}
-main{max-width:1100px;margin:auto;padding:28px}
-h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}
-.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
-.card .label{color:#64748B;font-size:12px;font-weight:600}
-.card .value{font-size:24px;font-weight:700;margin-top:6px;color:#4F46E5}
-.card .sub{color:#94A3B8;font-size:11px;margin-top:4px}
-.card.ser .value{color:#0EA5E9}
-.card.entity .value{color:#7C3AED}
-.card.neutral .value{color:#0F172A}
-.pair-block{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:16px 18px}
-.pair{margin-bottom:14px;font-family:Consolas,Segoe UI,monospace}
+:root{
+  --bg:#F1F5F9;--panel:#FFFFFF;--border:#E2E8F0;--text:#0F172A;--muted:#64748B;--sub:#94A3B8;
+  --primary:#4F46E5;--ser:#0EA5E9;--entity:#7C3AED;
+  --sub-bg:#FECACA;--sub-fg:#B91C1C;--del-bg:#FED7AA;--del-fg:#9A3412;--ins-bg:#BFDBFE;--ins-fg:#1E40AF;
+}
+*{box-sizing:border-box}
+body{font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg);margin:0;line-height:1.5}
+main{max-width:1100px;margin:auto;padding:28px 24px 40px}
+header.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+h1{color:var(--primary);font-size:22px;margin:0;font-weight:700}
+.meta{color:var(--muted);font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}
+@media (max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.card .label{color:var(--muted);font-size:12px;font-weight:600}
+.card .value{font-size:24px;font-weight:700;margin-top:6px;color:var(--primary);word-break:break-all}
+.card .sub{color:var(--sub);font-size:11px;margin-top:6px;line-height:1.4}
+.card.ser .value{color:var(--ser)}
+.card.entity .value{color:var(--entity)}
+.card.entity.empty .value{color:var(--muted)}
+.card.neutral .value{color:var(--text)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.legend-item{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--muted)}
+.chip{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:700;font-size:11px}
+.chip.sub{background:var(--sub-bg);color:#991B1B}
+.chip.del{background:var(--del-bg);color:var(--del-fg)}
+.chip.ins{background:var(--ins-bg);color:var(--ins-fg)}
+.pair-block{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+.pair-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.pair-title{font-weight:700;color:#334155;font-size:14px}
+.pair-hint{color:var(--sub);font-size:11px}
+.pair{margin-bottom:0;font-family:Consolas,"Segoe UI","Microsoft YaHei",monospace}
 .pair-row{display:grid;grid-template-columns:52px 1fr;gap:8px;margin-bottom:2px}
-.pair-label{color:#94A3B8;font-size:11px;padding-top:4px}
-.pair-text{font-size:15px;line-height:1.85;color:#0F172A}
-.sep{height:1px;background:#F1F5F9;margin:4px 0 14px}
-.sub{background:#FECACA;color:#B91C1C;border-radius:3px;padding:0 1px;font-weight:700}
-.del{background:#FED7AA;color:#9A3412;text-decoration:line-through;border-radius:3px;padding:0 1px}
-.ins{background:#BFDBFE;color:#1E40AF;text-decoration:underline;border-radius:3px;padding:0 1px;font-weight:600}
-.hint{color:#94A3B8;font-size:12px;margin-bottom:12px}
+.pair-label{color:var(--sub);font-size:11px;padding-top:4px}
+.pair-text{font-size:15px;line-height:1.85;color:var(--text);word-break:break-word}
+.sep{height:1px;background:#F1F5F9;margin:12px 0}
+.mark.sub{background:var(--sub-bg);color:var(--sub-fg);border-radius:3px;padding:0 1px;font-weight:700}
+.mark.del{background:var(--del-bg);color:var(--del-fg);text-decoration:line-through;border-radius:3px;padding:0 1px}
+.mark.ins{background:var(--ins-bg);color:var(--ins-fg);text-decoration:underline;border-radius:3px;padding:0 1px;font-weight:600}
+footer.note{margin-top:16px;color:var(--muted);font-size:12px}
 </style></head><body><main>"#,
     );
 
-    html.push_str("<h1>AsrMtBench ASR 评测报告</h1>");
+    html.push_str("<header class=\"hero\"><div><h1>AsrMtBench ASR 评测报告</h1>");
+    html.push_str(&format!(
+        "<div class=\"meta\">{} · 应用 {} · 平台 {}</div></div></header>",
+        escape(&report.run.application),
+        escape(&report.run.application_version),
+        escape(&report.run.platform)
+    ));
+
     html.push_str("<section class=\"cards\">");
     card(
         &mut html,
         error_label,
         &format_rate(report.summary.error_rate),
         &format!(
-            "S{} D{} I{}",
+            "替换 {} · 漏识 {} · 多识 {}",
             report.summary.substitutions, report.summary.deletions, report.summary.insertions
         ),
         "",
@@ -49,12 +75,12 @@ h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
         &format!("{} 句有错", report.summary.error_sentences),
         "ser",
     );
-    let (entity_value, entity_sub) = match &report.summary.entity {
+    let (entity_value, entity_sub, entity_class) = match &report.summary.entity {
         Some(e) => (
             e.f1.map(|v| format!("{v:.3}"))
                 .unwrap_or_else(|| "—".to_owned()),
             format!(
-                "P {} · R {}",
+                "精确率 {} · 召回率 {}",
                 e.precision
                     .map(|v| format!("{v:.2}"))
                     .unwrap_or_else(|| "—".to_owned()),
@@ -62,10 +88,17 @@ h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
                     .map(|v| format!("{v:.2}"))
                     .unwrap_or_else(|| "—".to_owned())
             ),
+            "entity",
         ),
-        None => ("—".to_owned(), "未提供实体词典".to_owned()),
+        None => ("—".to_owned(), "未提供实体词典".to_owned(), "entity empty"),
     };
-    card(&mut html, "Entity F1", &entity_value, &entity_sub, "entity");
+    card(
+        &mut html,
+        "Entity F1",
+        &entity_value,
+        &entity_sub,
+        entity_class,
+    );
     card(
         &mut html,
         units_label,
@@ -83,7 +116,16 @@ h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
     html.push_str("</section>");
 
     html.push_str(
-        "<div class=\"pair-block\"><div class=\"hint\">整段对照 · 上原文 · 下识别 · 仅标错误</div>",
+        r#"<div class="legend">
+<div class="legend-item"><span class="chip sub">替换</span>红底 / 红字</div>
+<div class="legend-item"><span class="chip del">漏识</span>橙底删除线（仅在原文行）</div>
+<div class="legend-item"><span class="chip ins">多识</span>蓝底下划线（仅在识别行）</div>
+<div class="legend-item">正确：不着色</div>
+</div>"#,
+    );
+
+    html.push_str(
+        r#"<div class="pair-block"><div class="pair-head"><div class="pair-title">整段对照</div><div class="pair-hint">上原文 · 下识别 · 仅标错误 · 一句接一句</div></div>"#,
     );
     for (index, sample) in report.samples.iter().enumerate() {
         if index > 0 {
@@ -99,7 +141,11 @@ h1{color:#4F46E5;font-size:22px;margin:0 0 16px}
         ));
         html.push_str("</div>");
     }
-    html.push_str("</div></main></body></html>");
+    html.push_str("</div>");
+    html.push_str(
+        "<footer class=\"note\">正确不着色 · 无句号编号 · 无单句 CER · 无替换说明 · 仅用浅分隔线区分句子</footer>",
+    );
+    html.push_str("</main></body></html>");
     html
 }
 
@@ -133,18 +179,24 @@ fn render_pair_lines(sample: &bench_core::AsrSampleResult) -> (String, String) {
                 reference,
                 hypothesis,
             } => {
-                ref_line.push_str(&format!("<span class=\"sub\">{}</span>", escape(reference)));
+                ref_line.push_str(&format!(
+                    "<span class=\"mark sub\">{}</span>",
+                    escape(reference)
+                ));
                 hyp_line.push_str(&format!(
-                    "<span class=\"sub\">{}</span>",
+                    "<span class=\"mark sub\">{}</span>",
                     escape(hypothesis)
                 ));
             }
             AlignmentOperation::Delete { reference } => {
-                ref_line.push_str(&format!("<span class=\"del\">{}</span>", escape(reference)));
+                ref_line.push_str(&format!(
+                    "<span class=\"mark del\">{}</span>",
+                    escape(reference)
+                ));
             }
             AlignmentOperation::Insert { hypothesis } => {
                 hyp_line.push_str(&format!(
-                    "<span class=\"ins\">{}</span>",
+                    "<span class=\"mark ins\">{}</span>",
                     escape(hypothesis)
                 ));
             }
@@ -243,7 +295,10 @@ mod tests {
         assert!(out.contains("句错率 SER"));
         assert!(out.contains("总字数"));
         assert!(out.contains("总句数"));
-        assert!(out.contains("class=\"sub\""));
+        assert!(out.contains("替换 1 · 漏识 0 · 多识 0"));
+        assert!(out.contains("class=\"mark sub\""));
+        assert!(out.contains("entity empty"));
         assert!(!out.contains("样本数"));
+        assert!(!out.contains("S1 D0 I0"));
     }
 }

@@ -24,30 +24,32 @@ pub fn show(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
 
 fn draw_asr(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
     ui.label(RichText::new("评测语言").color(TEXT_MUTED).strong());
-    ui.horizontal(|ui| {
-        language_chip(
-            ui,
-            &mut app.language,
-            AsrLanguage::Chinese,
-            "中文 · 字错率 CER",
-        );
-        language_chip(
-            ui,
-            &mut app.language,
-            AsrLanguage::English,
-            "英文 · 词错率 WER",
-        );
-    });
+    ui.add_space(4.0);
+    // 纵向芯片，贴近设计稿左侧语言切换
+    language_chip(
+        ui,
+        &mut app.language,
+        AsrLanguage::Chinese,
+        "中文 · 字错率 CER",
+    );
+    ui.add_space(6.0);
+    language_chip(
+        ui,
+        &mut app.language,
+        AsrLanguage::English,
+        "英文 · 词错率 WER",
+    );
+    ui.add_space(6.0);
     ui.label(
         RichText::new("不再选择字符/单词/字素；由语言自动决定切分单位")
             .small()
             .color(TEXT_MUTED),
     );
-    ui.add_space(8.0);
+    ui.add_space(12.0);
     file_row(ui, "标准文本 TXT", &mut app.asr_reference_path);
-    ui.add_space(4.0);
+    ui.add_space(8.0);
     file_row(ui, "识别文本 TXT", &mut app.asr_hypothesis_path);
-    ui.add_space(4.0);
+    ui.add_space(8.0);
     file_row(ui, "实体词典（可选）", &mut app.asr_entities_path);
 }
 
@@ -107,12 +109,23 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
 
 fn language_chip(ui: &mut egui::Ui, current: &mut AsrLanguage, value: AsrLanguage, label: &str) {
     let selected = *current == value;
-    let button = if selected {
-        egui::Button::new(RichText::new(label).color(PRIMARY).strong()).fill(PRIMARY_SOFT)
+    let (fill, text, stroke) = if selected {
+        (
+            PRIMARY_SOFT,
+            PRIMARY,
+            egui::Stroke::new(1.5, egui::Color32::from_rgb(0xA5, 0xB4, 0xFC)),
+        )
     } else {
-        egui::Button::new(RichText::new(label).color(TEXT_MUTED))
-            .fill(egui::Color32::from_rgb(0xF8, 0xFA, 0xFC))
+        (
+            egui::Color32::from_rgb(0xF8, 0xFA, 0xFC),
+            TEXT_MUTED,
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(0xE2, 0xE8, 0xF0)),
+        )
     };
+    let button = egui::Button::new(RichText::new(label).color(text).strong())
+        .fill(fill)
+        .stroke(stroke)
+        .min_size(egui::vec2(ui.available_width(), 34.0));
     if ui.add(button).clicked() {
         *current = value;
     }
