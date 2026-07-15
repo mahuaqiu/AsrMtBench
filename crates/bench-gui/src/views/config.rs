@@ -147,8 +147,9 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
 }
 
 fn language_chip(ui: &mut egui::Ui, current: &mut AsrLanguage, value: AsrLanguage, label: &str) {
+    // 设计稿：文字居中、圆角 8px、选中浅靛蓝底 + 紫边
     let selected = *current == value;
-    let (fill, text, stroke) = if selected {
+    let (fill, text_color, stroke) = if selected {
         (
             PRIMARY_SOFT,
             PRIMARY,
@@ -157,12 +158,28 @@ fn language_chip(ui: &mut egui::Ui, current: &mut AsrLanguage, value: AsrLanguag
     } else {
         (BG_SOFT, TEXT_MUTED, egui::Stroke::new(1.0, BORDER))
     };
-    let button = egui::Button::new(RichText::new(label).color(text).strong().size(12.0))
-        .fill(fill)
-        .stroke(stroke)
-        .min_size(egui::vec2(ui.available_width(), 36.0));
-    if ui.add(button).clicked() {
+
+    let desired = egui::vec2(ui.available_width(), 36.0);
+    let (rect, response) = ui.allocate_exact_size(desired, egui::Sense::click());
+    let painter = ui.painter_at(rect);
+    painter.rect(rect, egui::Rounding::same(8.0), fill, stroke);
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        label,
+        egui::FontId::proportional(12.0),
+        text_color,
+    );
+    if response.clicked() {
         *current = value;
+    }
+    // 悬停时略加深边框，反馈可选
+    if response.hovered() && !selected {
+        ui.painter().rect_stroke(
+            rect,
+            egui::Rounding::same(8.0),
+            egui::Stroke::new(1.0, PRIMARY_BORDER),
+        );
     }
 }
 
