@@ -93,6 +93,15 @@ pub fn evaluate_samples(
         summary.substitutions += result.substitutions;
         summary.deletions += result.deletions;
         summary.insertions += result.insertions;
+
+        let is_error_sentence = match result.error_rate {
+            Some(rate) => rate > 0.0,
+            None => true, // 空参考等
+        };
+        if is_error_sentence {
+            summary.error_sentences += 1;
+        }
+
         results.push(result);
     }
 
@@ -101,6 +110,11 @@ pub fn evaluate_samples(
             (summary.substitutions + summary.deletions + summary.insertions) as f64
                 / summary.total_reference_units as f64,
         );
+    }
+
+    if summary.total_samples > 0 {
+        summary.sentence_error_rate =
+            Some(summary.error_sentences as f64 / summary.total_samples as f64);
     }
 
     Ok((results, summary))
@@ -283,5 +297,37 @@ mod tests {
         };
         let error = evaluate_sample(&sample("abc", "abc"), &config).expect_err("应超过上限");
         assert!(matches!(error, AsrError::MatrixTooLarge { .. }));
+    }
+
+    #[test]
+    fn ser_全对为零() {
+        let samples = vec![
+            sample("今天去上海开会", "今天去上海开会"),
+            sample("明天讨论方案", "明天讨论方案"),
+        ];
+        let (_, summary) = evaluate_samples(&samples, &config(AsrUnit::Character)).unwrap();
+        assert_eq!(summary.error_sentences, 0);
+        assert_eq!(summary.sentence_error_rate, Some(0.0));
+    }
+
+    #[test]
+    fn ser_按句错误率大于零计错() {
+        let samples = vec![
+            sample("今天去上海开会", "今天去上海开会"),
+            sample("我爱代码", "我爱写代码"), // 有插入
+        ];
+        let (_, summary) = evaluate_samples(&samples, &config(AsrUnit::Character)).unwrap();
+        assert_eq!(summary.total_samples, 2);
+        assert_eq!(summary.error_sentences, 1);
+        assert_eq!(summary.sentence_error_rate, Some(0.5));
+    }
+
+    #[test]
+    fn ser_空参考且识别非空计为错误句() {
+        let samples = vec![sample("", "有内容")];
+        let (results, summary) = evaluate_samples(&samples, &config(AsrUnit::Character)).unwrap();
+        assert_eq!(results[0].error_rate, None);
+        assert_eq!(summary.error_sentences, 1);
+        assert_eq!(summary.sentence_error_rate, Some(1.0));
     }
 }
