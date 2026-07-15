@@ -261,13 +261,6 @@ impl WorkbenchApp {
                 self.clear_results();
             }
 
-            ui.add_space(8.0);
-            ui.label(
-                RichText::new("Windows 本地评测工作台")
-                    .color(theme::TEXT_MUTED)
-                    .size(12.0),
-            );
-
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
                     .add_enabled(
