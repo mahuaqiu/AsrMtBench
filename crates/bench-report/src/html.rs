@@ -14,9 +14,8 @@ pub fn render(report: &EvaluationReport) -> String {
 *{box-sizing:border-box}
 body{font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg);margin:0;line-height:1.5}
 main{max-width:1100px;margin:auto;padding:28px 24px 40px}
-header.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+header.hero{margin-bottom:20px}
 h1{color:var(--primary);font-size:22px;margin:0;font-weight:700}
-.meta{color:var(--muted);font-size:12px}
 .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}
 @media (max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
@@ -45,17 +44,12 @@ h1{color:var(--primary);font-size:22px;margin:0;font-weight:700}
 .mark.sub{background:var(--sub-bg);color:var(--sub-fg);border-radius:3px;padding:0 1px;font-weight:700}
 .mark.del{background:var(--del-bg);color:var(--del-fg);text-decoration:line-through;border-radius:3px;padding:0 1px}
 .mark.ins{background:var(--ins-bg);color:var(--ins-fg);text-decoration:underline;border-radius:3px;padding:0 1px;font-weight:600}
-footer.note{margin-top:16px;color:var(--muted);font-size:12px}
 </style></head><body><main>"#,
     );
 
-    html.push_str("<header class=\"hero\"><div><h1>AsrMtBench ASR 评测报告</h1>");
-    html.push_str(&format!(
-        "<div class=\"meta\">{} · 应用 {} · 平台 {}</div></div></header>",
-        escape(&report.run.application),
-        escape(&report.run.application_version),
-        escape(&report.run.platform)
-    ));
+    html.push_str(
+        "<header class=\"hero\"><h1>AsrMtBench ASR 评测报告</h1></header>",
+    );
 
     html.push_str("<section class=\"cards\">");
     card(
@@ -141,9 +135,6 @@ footer.note{margin-top:16px;color:var(--muted);font-size:12px}
         html.push_str("</div>");
     }
     html.push_str("</div>");
-    html.push_str(
-        "<footer class=\"note\">无句号编号 · 无单句 CER · 无替换说明 · 仅用浅分隔线区分句子</footer>",
-    );
     html.push_str("</main></body></html>");
     html
 }
