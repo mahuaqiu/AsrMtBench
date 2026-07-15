@@ -241,66 +241,79 @@ impl WorkbenchApp {
     }
 
     fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal(|ui| {
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new("AsrMtBench")
-                    .color(PRIMARY)
-                    .strong()
-                    .size(16.0),
-            );
-            ui.add_space(14.0);
+        // 整行固定高度，强制垂直居中，避免标题与 ASR/MT 胶囊错位
+        const ROW_H: f32 = 36.0;
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), ROW_H),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_height(ROW_H);
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new("AsrMtBench")
+                        .color(PRIMARY)
+                        .strong()
+                        .size(16.0),
+                );
+                ui.add_space(14.0);
 
-            // 设计稿：浅灰底胶囊分段
-            let previous = self.task;
-            egui::Frame::none()
-                .fill(theme::BG_APP)
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::same(3.0))
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    ui.horizontal(|ui| {
-                        segment_button(ui, &mut self.task, TaskKind::Asr, "ASR");
-                        segment_button(ui, &mut self.task, TaskKind::Mt, "MT");
+                // 设计稿：浅灰底胶囊分段，高度与标题行对齐
+                let previous = self.task;
+                egui::Frame::none()
+                    .fill(theme::BG_APP)
+                    .rounding(egui::Rounding::same(8.0))
+                    .inner_margin(egui::Margin::symmetric(3.0, 3.0))
+                    .show(ui, |ui| {
+                        ui.set_height(ROW_H - 6.0);
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.with_layout(
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                segment_button(ui, &mut self.task, TaskKind::Asr, "ASR");
+                                segment_button(ui, &mut self.task, TaskKind::Mt, "MT");
+                            },
+                        );
                     });
-                });
-            if self.task != previous {
-                self.clear_results();
-            }
+                if self.task != previous {
+                    self.clear_results();
+                }
 
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // 未运行时不显示停止，界面更干净
-                if self.running {
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new("停止").color(theme::TEXT_MUTED))
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // 未运行时不显示停止，界面更干净
+                    if self.running {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("停止").color(theme::TEXT_MUTED),
+                                )
                                 .fill(theme::BG_APP)
                                 .stroke(egui::Stroke::new(1.0, theme::BORDER))
-                                .min_size(egui::vec2(72.0, 34.0)),
-                        )
-                        .clicked()
-                    {
-                        if let Some(cancel) = &self.cancel {
-                            cancel.store(true, Ordering::Relaxed);
+                                .min_size(egui::vec2(72.0, ROW_H)),
+                            )
+                            .clicked()
+                        {
+                            if let Some(cancel) = &self.cancel {
+                                cancel.store(true, Ordering::Relaxed);
+                            }
+                            self.status = "正在请求取消...".to_owned();
                         }
-                        self.status = "正在请求取消...".to_owned();
+                        ui.add_space(8.0);
                     }
-                    ui.add_space(8.0);
-                }
-                let run = egui::Button::new(
-                    RichText::new("▶  运行")
-                        .color(egui::Color32::WHITE)
-                        .strong()
-                        .size(14.0),
-                )
-                .fill(PRIMARY)
-                .rounding(egui::Rounding::same(10.0))
-                .min_size(egui::vec2(104.0, 34.0));
-                if ui.add_enabled(!self.running, run).clicked() {
-                    self.start(ctx);
-                }
-            });
-        });
+                    let run = egui::Button::new(
+                        RichText::new("▶  运行")
+                            .color(egui::Color32::WHITE)
+                            .strong()
+                            .size(14.0),
+                    )
+                    .fill(PRIMARY)
+                    .rounding(egui::Rounding::same(10.0))
+                    .min_size(egui::vec2(104.0, ROW_H));
+                    if ui.add_enabled(!self.running, run).clicked() {
+                        self.start(ctx);
+                    }
+                });
+            },
+        );
     }
 
     fn clear_results(&mut self) {
@@ -320,10 +333,11 @@ fn segment_button(ui: &mut egui::Ui, current: &mut TaskKind, value: TaskKind, la
     } else {
         (egui::Color32::TRANSPARENT, theme::TEXT_MUTED)
     };
+    // 与标题行 36px 对齐：胶囊内按钮约 30px
     let button = egui::Button::new(RichText::new(label).color(text).strong().size(13.0))
         .fill(fill)
         .rounding(egui::Rounding::same(6.0))
-        .min_size(egui::vec2(60.0, 28.0));
+        .min_size(egui::vec2(60.0, 30.0));
     if ui.add(button).clicked() {
         *current = value;
     }
