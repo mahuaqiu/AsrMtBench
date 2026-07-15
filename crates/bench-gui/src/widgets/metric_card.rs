@@ -1,12 +1,7 @@
-//! 结果区指标卡片（Task 9 完善样式）。
-
-#![allow(dead_code)]
-
 use eframe::egui::{self, Color32, Rounding, Sense, Stroke, Vec2};
 
 use crate::theme::{BG_PANEL, BORDER, TEXT_MUTED};
 
-/// 指标卡：标签 + 大字数值 + 副文案。
 pub fn metric_card(
     ui: &mut egui::Ui,
     label: &str,
