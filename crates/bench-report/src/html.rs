@@ -120,7 +120,6 @@ footer.note{margin-top:16px;color:var(--muted);font-size:12px}
 <div class="legend-item"><span class="chip sub">替换</span>红底 / 红字</div>
 <div class="legend-item"><span class="chip del">漏识</span>橙底删除线（仅在原文行）</div>
 <div class="legend-item"><span class="chip ins">多识</span>蓝底下划线（仅在识别行）</div>
-<div class="legend-item">正确：不着色</div>
 </div>"#,
     );
 
@@ -143,7 +142,7 @@ footer.note{margin-top:16px;color:var(--muted);font-size:12px}
     }
     html.push_str("</div>");
     html.push_str(
-        "<footer class=\"note\">正确不着色 · 无句号编号 · 无单句 CER · 无替换说明 · 仅用浅分隔线区分句子</footer>",
+        "<footer class=\"note\">无句号编号 · 无单句 CER · 无替换说明 · 仅用浅分隔线区分句子</footer>",
     );
     html.push_str("</main></body></html>");
     html

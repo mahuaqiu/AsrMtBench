@@ -158,8 +158,6 @@ fn draw_error_legend(ui: &mut egui::Ui) {
                 .small()
                 .color(TEXT_MUTED),
         );
-        ui.add_space(10.0);
-        ui.label(RichText::new("正确不着色").small().color(TEXT_MUTED));
     });
 }
 
