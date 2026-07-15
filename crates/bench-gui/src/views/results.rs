@@ -1,4 +1,4 @@
-//! 右侧结果区：五卡 + 整段只标错对照。
+//! 右侧结果区：五卡 + 整段只标错对照（贴近 result-view-v4）。
 
 use bench_core::{AlignmentOperation, AsrSampleResult};
 use eframe::egui::{self, Color32, FontId, RichText, TextFormat};
@@ -6,18 +6,18 @@ use eframe::egui::{self, Color32, FontId, RichText, TextFormat};
 use crate::{
     app::{TaskKind, WorkbenchApp},
     theme::{
-        ACCENT_ENTITY, ACCENT_SER, BG_PANEL, BORDER, ERR_DEL_BG, ERR_DEL_FG, ERR_INS_BG,
-        ERR_INS_FG, ERR_SUB_BG, ERR_SUB_FG, PRIMARY, TEXT, TEXT_MUTED,
+        self, ACCENT_ENTITY, ACCENT_SER, BG_PANEL, BORDER, ERR_DEL_BG, ERR_DEL_FG, ERR_INS_BG,
+        ERR_INS_FG, ERR_SUB_BG, ERR_SUB_FG, PRIMARY, TEXT, TEXT_MUTED, TEXT_SUB,
     },
     widgets::metric_card,
 };
 
 pub fn show(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
-    ui.label(RichText::new("评测结果").color(PRIMARY).strong().size(13.0));
-    ui.add_space(8.0);
+    theme::section_title(ui, "评测结果");
+    ui.add_space(12.0);
     if app.running {
         ui.add(egui::ProgressBar::new(app.progress).show_percentage());
-        ui.add_space(8.0);
+        ui.add_space(10.0);
     }
 
     match app.task {
@@ -31,6 +31,7 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
         let error_label = app.language.error_rate_label();
         let units_label = app.language.units_label();
         let error_value = format_rate(summary.error_rate);
+        // 副文案中文，避免 S/D/I 难懂
         let sdi = format!(
             "替换 {} · 漏识 {} · 多识 {}",
             summary.substitutions, summary.deletions, summary.insertions
@@ -43,8 +44,9 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
                     .f1
                     .map(|value| format!("{value:.3}"))
                     .unwrap_or_else(|| "—".to_owned()),
+                // 设计稿：P · R
                 format!(
-                    "精确率 {} · 召回率 {}",
+                    "P {} · R {}",
                     entity
                         .precision
                         .map(|value| format!("{value:.2}"))
@@ -75,50 +77,57 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
                 &entity_sub,
                 entity_accent,
             );
+            // 设计稿：总量卡不堆砌副说明
             metric_card(
                 &mut columns[3],
                 units_label,
-                &summary.total_reference_units.to_string(),
-                "标准侧参考单位",
+                &format_units(summary.total_reference_units),
+                "",
                 TEXT,
             );
             metric_card(
                 &mut columns[4],
                 "总句数",
                 &summary.total_samples.to_string(),
-                "行对齐样本",
+                "",
                 TEXT,
             );
         });
-        ui.add_space(12.0);
+        ui.add_space(14.0);
     }
 
+    // 整段对照：无图例、无解释，只留标题 + 对照
     egui::Frame::none()
         .fill(BG_PANEL)
         .stroke(egui::Stroke::new(1.0, BORDER))
         .rounding(egui::Rounding::same(12.0))
-        .inner_margin(egui::Margin::same(16.0))
+        .inner_margin(egui::Margin::symmetric(18.0, 16.0))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("整段对照").strong().color(TEXT).size(14.0));
+                ui.label(
+                    RichText::new("整段对照")
+                        .strong()
+                        .color(Color32::from_rgb(0x33, 0x41, 0x55))
+                        .size(14.0),
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(
                         RichText::new("上原文 · 下识别 · 仅标错误 · 一句接一句")
-                            .small()
-                            .color(TEXT_MUTED),
+                            .size(11.0)
+                            .color(TEXT_SUB),
                     );
                 });
             });
-            ui.add_space(6.0);
-            draw_error_legend(ui);
-            ui.add_space(10.0);
+            ui.add_space(12.0);
             if app.asr_results.is_empty() {
-                ui.centered_and_justified(|ui| {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(48.0);
                     ui.label(
                         RichText::new("运行后在此显示对照")
-                            .color(TEXT_MUTED)
-                            .size(16.0),
+                            .color(TEXT_SUB)
+                            .size(15.0),
                     );
+                    ui.add_space(48.0);
                 });
                 return;
             }
@@ -127,12 +136,17 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
                 .show(ui, |ui| {
                     for (index, sample) in app.asr_results.iter().enumerate() {
                         if index > 0 {
-                            ui.add_space(8.0);
+                            ui.add_space(10.0);
                             let width = ui.available_width();
                             let (rect, _) = ui
                                 .allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
-                            ui.painter().rect_filled(rect, 0.0, BORDER);
-                            ui.add_space(10.0);
+                            // 设计稿浅分隔线 #F1F5F9
+                            ui.painter().rect_filled(
+                                rect,
+                                0.0,
+                                Color32::from_rgb(0xF1, 0xF5, 0xF9),
+                            );
+                            ui.add_space(12.0);
                         }
                         draw_pair(ui, sample);
                     }
@@ -140,49 +154,17 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
         });
 }
 
-fn draw_error_legend(ui: &mut egui::Ui) {
-    ui.horizontal_wrapped(|ui| {
-        legend_chip(ui, "替换", ERR_SUB_BG, ERR_SUB_FG);
-        ui.label(RichText::new("红底红字").small().color(TEXT_MUTED));
-        ui.add_space(10.0);
-        legend_chip(ui, "漏识", ERR_DEL_BG, ERR_DEL_FG);
-        ui.label(
-            RichText::new("橙底删除线（仅原文）")
-                .small()
-                .color(TEXT_MUTED),
-        );
-        ui.add_space(10.0);
-        legend_chip(ui, "多识", ERR_INS_BG, ERR_INS_FG);
-        ui.label(
-            RichText::new("蓝底下划线（仅识别）")
-                .small()
-                .color(TEXT_MUTED),
-        );
-    });
-}
-
-fn legend_chip(ui: &mut egui::Ui, text: &str, bg: Color32, fg: Color32) {
-    egui::Frame::none()
-        .fill(bg)
-        .rounding(egui::Rounding::same(4.0))
-        .inner_margin(egui::Margin::symmetric(8.0, 2.0))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).color(fg).strong().size(11.0));
-        });
-}
-
 fn draw_pair(ui: &mut egui::Ui, sample: &AsrSampleResult) {
     let (ref_job, hyp_job) = build_alignment_jobs(sample);
-    // 原文/识别两列固定宽标签，贴近设计稿的 52px 标签列
     egui::Grid::new(format!("pair-{}", sample.id))
         .num_columns(2)
-        .spacing([8.0, 2.0])
-        .min_col_width(52.0)
+        .spacing([10.0, 4.0])
+        .min_col_width(40.0)
         .show(ui, |ui| {
-            ui.label(RichText::new("原文").color(TEXT_MUTED).size(11.0));
+            ui.label(RichText::new("原文").color(TEXT_SUB).size(11.0));
             ui.label(ref_job);
             ui.end_row();
-            ui.label(RichText::new("识别").color(TEXT_MUTED).size(11.0));
+            ui.label(RichText::new("识别").color(TEXT_SUB).size(11.0));
             ui.label(hyp_job);
             ui.end_row();
         });
@@ -326,24 +308,31 @@ fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
                 TEXT,
             );
         });
-        ui.add_space(12.0);
+        ui.add_space(14.0);
     }
 
     egui::Frame::none()
         .fill(BG_PANEL)
         .stroke(egui::Stroke::new(1.0, BORDER))
         .rounding(egui::Rounding::same(12.0))
-        .inner_margin(egui::Margin::same(14.0))
+        .inner_margin(egui::Margin::same(16.0))
         .show(ui, |ui| {
-            ui.label(RichText::new("句级结果").strong().color(TEXT));
-            ui.add_space(8.0);
+            ui.label(
+                RichText::new("句级结果")
+                    .strong()
+                    .color(Color32::from_rgb(0x33, 0x41, 0x55))
+                    .size(14.0),
+            );
+            ui.add_space(10.0);
             if app.mt_results.is_empty() {
-                ui.centered_and_justified(|ui| {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(40.0);
                     ui.label(
                         RichText::new("运行后在此显示译文对照")
-                            .color(TEXT_MUTED)
-                            .size(16.0),
+                            .color(TEXT_SUB)
+                            .size(15.0),
                     );
+                    ui.add_space(40.0);
                 });
                 return;
             }
@@ -352,18 +341,27 @@ fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
                 .show(ui, |ui| {
                     for (index, sample) in app.mt_results.iter().enumerate() {
                         if index > 0 {
-                            ui.separator();
+                            ui.add_space(8.0);
+                            let width = ui.available_width();
+                            let (rect, _) = ui
+                                .allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
+                            ui.painter().rect_filled(
+                                rect,
+                                0.0,
+                                Color32::from_rgb(0xF1, 0xF5, 0xF9),
+                            );
+                            ui.add_space(8.0);
                         }
                         if let Some(source) = &sample.source {
-                            ui.label(RichText::new(format!("源文：{source}")).color(TEXT));
+                            ui.label(RichText::new(format!("源文  {source}")).color(TEXT));
                         }
                         if !sample.references.is_empty() {
                             ui.label(
-                                RichText::new(format!("参考：{}", sample.references.join(" || ")))
+                                RichText::new(format!("参考  {}", sample.references.join(" || ")))
                                     .color(TEXT),
                             );
                         }
-                        ui.label(RichText::new(format!("待评：{}", sample.hypothesis)).color(TEXT));
+                        ui.label(RichText::new(format!("待评  {}", sample.hypothesis)).color(TEXT));
                         ui.label(
                             RichText::new(format!(
                                 "BLEU {} · chrF {} · COMETKiwi {}",
@@ -371,7 +369,7 @@ fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
                                 format_metric(sample.chrf),
                                 format_metric(sample.cometkiwi)
                             ))
-                            .small()
+                            .size(11.0)
                             .color(TEXT_MUTED),
                         );
                     }
@@ -389,4 +387,17 @@ fn format_metric(value: Option<f64>) -> String {
     value
         .map(|value| format!("{value:.4}"))
         .unwrap_or_else(|| "N/A".to_owned())
+}
+
+fn format_units(n: usize) -> String {
+    // 千位分隔，贴近设计稿 1,284
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, ch) in s.chars().rev().enumerate() {
+        if i > 0 && i % 3 == 0 {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out.chars().rev().collect()
 }

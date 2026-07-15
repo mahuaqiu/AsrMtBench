@@ -242,16 +242,23 @@ impl WorkbenchApp {
 
     fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
-            ui.heading(RichText::new("AsrMtBench").color(PRIMARY).strong());
-            ui.add_space(10.0);
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new("AsrMtBench")
+                    .color(PRIMARY)
+                    .strong()
+                    .size(16.0),
+            );
+            ui.add_space(14.0);
 
-            // 分段切换，贴近设计稿胶囊样式
+            // 设计稿：浅灰底胶囊分段
             let previous = self.task;
             egui::Frame::none()
                 .fill(theme::BG_APP)
                 .rounding(egui::Rounding::same(8.0))
                 .inner_margin(egui::Margin::same(3.0))
                 .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
                     ui.horizontal(|ui| {
                         segment_button(ui, &mut self.task, TaskKind::Asr, "ASR");
                         segment_button(ui, &mut self.task, TaskKind::Mt, "MT");
@@ -262,21 +269,24 @@ impl WorkbenchApp {
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_enabled(
-                        self.running,
-                        egui::Button::new(RichText::new("停止").color(theme::TEXT_MUTED))
-                            .fill(theme::BG_APP)
-                            .min_size(egui::vec2(72.0, 32.0)),
-                    )
-                    .clicked()
-                {
-                    if let Some(cancel) = &self.cancel {
-                        cancel.store(true, Ordering::Relaxed);
+                // 未运行时不显示停止，界面更干净
+                if self.running {
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("停止").color(theme::TEXT_MUTED))
+                                .fill(theme::BG_APP)
+                                .stroke(egui::Stroke::new(1.0, theme::BORDER))
+                                .min_size(egui::vec2(72.0, 34.0)),
+                        )
+                        .clicked()
+                    {
+                        if let Some(cancel) = &self.cancel {
+                            cancel.store(true, Ordering::Relaxed);
+                        }
+                        self.status = "正在请求取消...".to_owned();
                     }
-                    self.status = "正在请求取消...".to_owned();
+                    ui.add_space(8.0);
                 }
-                ui.add_space(6.0);
                 let run = egui::Button::new(
                     RichText::new("▶  运行")
                         .color(egui::Color32::WHITE)
@@ -284,7 +294,8 @@ impl WorkbenchApp {
                         .size(14.0),
                 )
                 .fill(PRIMARY)
-                .min_size(egui::vec2(96.0, 32.0));
+                .rounding(egui::Rounding::same(10.0))
+                .min_size(egui::vec2(104.0, 34.0));
                 if ui.add_enabled(!self.running, run).clicked() {
                     self.start(ctx);
                 }
@@ -309,9 +320,10 @@ fn segment_button(ui: &mut egui::Ui, current: &mut TaskKind, value: TaskKind, la
     } else {
         (egui::Color32::TRANSPARENT, theme::TEXT_MUTED)
     };
-    let button = egui::Button::new(RichText::new(label).color(text).strong())
+    let button = egui::Button::new(RichText::new(label).color(text).strong().size(13.0))
         .fill(fill)
-        .min_size(egui::vec2(64.0, 28.0));
+        .rounding(egui::Rounding::same(6.0))
+        .min_size(egui::vec2(60.0, 28.0));
     if ui.add(button).clicked() {
         *current = value;
     }
@@ -350,25 +362,29 @@ impl eframe::App for WorkbenchApp {
                 });
             });
 
+        // 设计稿左侧约 30%（1280 下约 360–384）
         egui::SidePanel::left("config")
             .resizable(true)
-            .default_width(384.0)
-            .min_width(260.0)
+            .default_width(360.0)
+            .min_width(280.0)
+            .max_width(480.0)
             .frame(
                 egui::Frame::none()
                     .fill(theme::BG_PANEL)
-                    .inner_margin(egui::Margin::same(16.0))
+                    .inner_margin(egui::Margin::symmetric(16.0, 16.0))
                     .stroke(egui::Stroke::new(1.0, theme::BORDER)),
             )
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| views::config::show(ui, self));
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| views::config::show(ui, self));
             });
 
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::none()
                     .fill(theme::BG_APP)
-                    .inner_margin(egui::Margin::same(16.0)),
+                    .inner_margin(egui::Margin::symmetric(18.0, 16.0)),
             )
             .show(ctx, |ui| views::results::show(ui, self));
     }
