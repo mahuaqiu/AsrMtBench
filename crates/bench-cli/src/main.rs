@@ -13,7 +13,7 @@ use bench_core::{
     BleuConfig, BleuSmoothing, BleuTokenizer, ChrfConfig, CometKiwiConfig, MtEvaluationConfig,
     MtEvaluationReport,
 };
-use bench_io::{read_asr_csv, read_asr_jsonl, read_asr_txt_pair, read_mt_csv, read_mt_jsonl};
+use bench_io::{read_asr_txt_pair, read_mt_txt_set};
 use bench_mt::evaluate_samples as evaluate_mt_samples;
 use bench_report::{write_csv, write_html, write_json, write_mt_csv, write_mt_html, write_mt_json};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -200,19 +200,9 @@ fn run_mt(
     batch_timeout_ms: u64,
     accept_cometkiwi_license: bool,
 ) -> Result<()> {
-    let extension = input
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let samples = match extension.as_str() {
-        "csv" => read_mt_csv(&input).context("读取 MT CSV 输入失败")?,
-        "jsonl" | "ndjson" => read_mt_jsonl(&input).context("读取 MT JSONL 输入失败")?,
-        _ => bail!(
-            "不支持的 MT 输入扩展名：{}，请使用 CSV 或 JSONL",
-            input.display()
-        ),
-    };
+    // Task 4：输入收紧为 TXT。完整 source/reference/hypothesis 参数接线见 Task 6。
+    // 当前将 --input 视作 hypothesis.txt；BLEU 等需参考的指标请待 CLI 对齐任务。
+    let samples = read_mt_txt_set(None, None, &input).context("读取 MT hypothesis TXT 失败")?;
     let enabled = metrics
         .split(',')
         .map(|metric| metric.trim().to_ascii_lowercase())
@@ -386,26 +376,14 @@ fn load_samples(
     reference: Option<&Path>,
     hypothesis: Option<&Path>,
 ) -> Result<Vec<AsrSample>> {
-    if let Some(input) = input {
-        let extension = input
-            .extension()
-            .and_then(|value| value.to_str())
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        return match extension.as_str() {
-            "csv" => read_asr_csv(input).context("读取 CSV 输入失败"),
-            "jsonl" | "ndjson" => read_asr_jsonl(input).context("读取 JSONL 输入失败"),
-            _ => bail!(
-                "不支持的输入文件扩展名：{}，请使用 CSV 或 JSONL",
-                input.display()
-            ),
-        };
+    if input.is_some() {
+        bail!("已不再支持 --input CSV/JSONL；请使用 --reference 与 --hypothesis 双 TXT");
     }
     match (reference, hypothesis) {
         (Some(reference), Some(hypothesis)) => {
             read_asr_txt_pair(reference, hypothesis).context("读取双 TXT 输入失败")
         }
-        _ => bail!("必须提供 --input，或同时提供 --reference 和 --hypothesis"),
+        _ => bail!("必须同时提供 --reference 和 --hypothesis"),
     }
 }
 

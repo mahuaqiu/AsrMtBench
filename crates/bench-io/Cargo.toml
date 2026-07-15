@@ -7,6 +7,4 @@ authors.workspace = true
 
 [dependencies]
 bench-core.workspace = true
-csv.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true

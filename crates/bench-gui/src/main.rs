@@ -16,7 +16,7 @@ use bench_core::{
     CometKiwiConfig, EvaluationSummary, MtEvaluationConfig, MtEvaluationSummary, MtSampleResult,
     REPORT_SCHEMA_VERSION, RunMetadata,
 };
-use bench_io::{read_asr_csv, read_asr_jsonl, read_asr_txt_pair, read_mt_csv, read_mt_jsonl};
+use bench_io::{read_asr_txt_pair, read_mt_txt_set};
 use bench_mt::evaluate_samples as evaluate_mt_samples;
 use bench_report::{write_csv, write_html, write_json, write_mt_csv, write_mt_html, write_mt_json};
 use eframe::egui;
@@ -457,7 +457,9 @@ fn run_asr(
 ) -> Result<(), String> {
     let _ = sender.send(WorkerMessage::Progress("正在读取 ASR 数据...".to_owned()));
     let samples = match input {
-        AsrInput::Structured(path) => load_asr(&path)?,
+        AsrInput::Structured(_) => {
+            return Err("已不再支持 CSV/JSONL 结构化输入，请使用双 TXT".to_owned());
+        }
         AsrInput::TxtPair {
             reference,
             hypothesis,
@@ -499,7 +501,9 @@ fn run_mt(
     sender: &mpsc::Sender<WorkerMessage>,
 ) -> Result<(), String> {
     let _ = sender.send(WorkerMessage::Progress("正在读取 MT 数据...".to_owned()));
-    let samples = load_mt(&input)?;
+    // Task 4：仅 TXT。完整 MT 多文件接线见后续 GUI 任务；此处将单路径视作 hypothesis。
+    let samples =
+        read_mt_txt_set(None, None, &input).map_err(|error| error.to_string())?;
     if cancelled.load(Ordering::Relaxed) {
         let _ = sender.send(WorkerMessage::Cancelled);
         return Ok(());
@@ -547,22 +551,6 @@ fn run_mt(
     }
     let _ = sender.send(WorkerMessage::MtDone { results, summary });
     Ok(())
-}
-
-fn load_asr(path: &Path) -> Result<Vec<bench_core::AsrSample>, String> {
-    match extension(path).as_str() {
-        "csv" => read_asr_csv(path).map_err(|error| error.to_string()),
-        "jsonl" | "ndjson" => read_asr_jsonl(path).map_err(|error| error.to_string()),
-        _ => Err("输入必须是 CSV、JSONL 或 TXT 双文件".to_owned()),
-    }
-}
-
-fn load_mt(path: &Path) -> Result<Vec<bench_core::MtSample>, String> {
-    match extension(path).as_str() {
-        "csv" => read_mt_csv(path).map_err(|error| error.to_string()),
-        "jsonl" | "ndjson" => read_mt_jsonl(path).map_err(|error| error.to_string()),
-        _ => Err("输入必须是 CSV、JSONL 或 TXT 双文件".to_owned()),
-    }
 }
 
 fn write_asr_report(report: &bench_core::EvaluationReport, path: &Path) -> Result<(), String> {
