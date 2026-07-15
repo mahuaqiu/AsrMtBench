@@ -127,7 +127,7 @@ fn card(html: &mut String, label: &str, value: &str, sub: &str, class: &str) {
 
 fn format_metric(value: Option<f64>) -> String {
     value
-        .map(|value| format!("{value:.4}"))
+        .map(|value| format!("{value:.2}"))
         .unwrap_or_else(|| "N/A".to_owned())
 }
 

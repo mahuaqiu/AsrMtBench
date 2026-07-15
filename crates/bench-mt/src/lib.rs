@@ -629,6 +629,16 @@ mod tests {
     }
 
     #[test]
+    fn bleu_short_exact_match_uses_effective_order() {
+        let config = BleuConfig {
+            tokenizer: BleuTokenizer::Zh,
+            effective_order: true,
+            ..BleuConfig::default()
+        };
+        assert!((sentence_bleu(&["回头见".to_owned()], "回头见", &config) - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn bleu_uses_closest_reference_for_brevity_penalty() {
         let config = BleuConfig {
             max_order: 1,

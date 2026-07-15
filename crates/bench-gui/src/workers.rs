@@ -179,6 +179,7 @@ fn run_mt(
         bleu: job.metrics_bleu.then(|| BleuConfig {
             tokenizer: job.bleu_tokenizer,
             smoothing: BleuSmoothing::Exp,
+            effective_order: true,
             ..BleuConfig::default()
         }),
         // GUI 不再暴露 chrF，始终不计算

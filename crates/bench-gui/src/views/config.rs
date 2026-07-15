@@ -100,14 +100,14 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
             ui,
             &mut app.mt_language,
             AsrLanguage::Chinese,
-            "中文 · BLEU zh",
+            "中文",
         );
         ui.add_space(6.0);
         language_chip(
             ui,
             &mut app.mt_language,
             AsrLanguage::English,
-            "英文 · BLEU 13a",
+            "英文",
         );
         ui.add_space(14.0);
     }

@@ -408,7 +408,7 @@ fn format_rate(value: Option<f64>) -> String {
 
 fn format_metric(value: Option<f64>) -> String {
     value
-        .map(|value| format!("{value:.4}"))
+        .map(|value| format!("{value:.2}"))
         .unwrap_or_else(|| "N/A".to_owned())
 }
 
