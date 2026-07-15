@@ -74,7 +74,7 @@ h1{color:var(--primary);font-size:22px;margin:0;font-weight:700}
             e.f1.map(|v| format!("{v:.3}"))
                 .unwrap_or_else(|| "—".to_owned()),
             format!(
-                "精确率 {} · 召回率 {}",
+                "精 {} · 召 {}",
                 e.precision
                     .map(|v| format!("{v:.2}"))
                     .unwrap_or_else(|| "—".to_owned()),
@@ -88,7 +88,7 @@ h1{color:var(--primary);font-size:22px;margin:0;font-weight:700}
     };
     card(
         &mut html,
-        "Entity F1",
+        "实体 F1",
         &entity_value,
         &entity_sub,
         entity_class,

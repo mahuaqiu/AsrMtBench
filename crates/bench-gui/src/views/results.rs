@@ -44,9 +44,9 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
                     .f1
                     .map(|value| format!("{value:.3}"))
                     .unwrap_or_else(|| "—".to_owned()),
-                // 设计稿：P · R
+                // 中文简写：精=精确率，召=召回率
                 format!(
-                    "P {} · R {}",
+                    "精 {} · 召 {}",
                     entity
                         .precision
                         .map(|value| format!("{value:.2}"))
@@ -72,7 +72,7 @@ fn draw_asr(ui: &mut egui::Ui, app: &WorkbenchApp) {
             );
             metric_card(
                 &mut columns[2],
-                "Entity F1",
+                "实体 F1",
                 &entity_value,
                 &entity_sub,
                 entity_accent,
