@@ -83,7 +83,8 @@ fn draw_asr(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
 }
 
 fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
-    let need_ref = app.metrics_bleu || app.metrics_chrf || app.metrics_chrfpp;
+    // 产品面仅暴露 BLEU / chrF++ / COMETKiwi，不再提供 chrF
+    let need_ref = app.metrics_bleu || app.metrics_chrfpp;
     let need_src = app.metrics_cometkiwi;
 
     // 与 ASR 一致：用评测语言代替「BLEU tokenizer」术语
@@ -113,7 +114,6 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
 
     ui.label(RichText::new("指标").color(TEXT_MUTED).strong().size(12.0));
     ui.checkbox(&mut app.metrics_bleu, "BLEU");
-    ui.checkbox(&mut app.metrics_chrf, "chrF");
     ui.checkbox(&mut app.metrics_chrfpp, "chrF++");
     ui.checkbox(&mut app.metrics_cometkiwi, "COMETKiwi（实验性）");
 

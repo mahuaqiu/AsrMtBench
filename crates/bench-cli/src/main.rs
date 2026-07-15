@@ -68,8 +68,8 @@ enum Command {
         /// 待评译文 TXT，每行一条
         #[arg(long)]
         hypothesis: PathBuf,
-        /// 启用指标，逗号分隔：bleu,chrf,chrfpp,cometkiwi
-        #[arg(long, default_value = "bleu,chrf")]
+        /// 启用指标，逗号分隔：bleu,chrfpp,cometkiwi（chrF 已下线，仅保留 chrF++）
+        #[arg(long, default_value = "bleu,chrfpp")]
         metrics: String,
         /// BLEU tokenizer（中文推荐 zh，英文推荐 13a；默认 zh，避免中文整词被 none 切成 0 分）
         #[arg(long, value_enum, default_value = "zh")]
@@ -216,17 +216,20 @@ fn run_mt(
         .map(|metric| metric.trim().to_ascii_lowercase())
         .filter(|metric| !metric.is_empty())
         .collect::<Vec<_>>();
+    if enabled.iter().any(|metric| metric == "chrf") {
+        bail!("chrF 已下线，请使用 chrfpp（chrF++）");
+    }
     if enabled.is_empty() {
-        bail!("至少启用一个 MT 指标：bleu、chrf、chrfpp 或 cometkiwi");
+        bail!("至少启用一个 MT 指标：bleu、chrfpp 或 cometkiwi");
     }
 
     let wants_ref = enabled
         .iter()
-        .any(|metric| matches!(metric.as_str(), "bleu" | "chrf" | "chrfpp"));
+        .any(|metric| matches!(metric.as_str(), "bleu" | "chrfpp"));
     let wants_source = enabled.iter().any(|metric| metric == "cometkiwi");
 
     if wants_ref && reference.is_none() {
-        bail!("启用 BLEU/chrF/chrF++ 时必须提供 --reference TXT");
+        bail!("启用 BLEU/chrF++ 时必须提供 --reference TXT");
     }
     if wants_source && source.is_none() {
         bail!("启用 COMETKiwi 时必须提供 --source TXT");
@@ -246,13 +249,7 @@ fn run_mt(
                 lowercase,
                 ..BleuConfig::default()
             }),
-        chrf: enabled
-            .iter()
-            .any(|metric| metric == "chrf")
-            .then(|| ChrfConfig {
-                lowercase,
-                ..ChrfConfig::default()
-            }),
+        chrf: None,
         chrfpp: enabled
             .iter()
             .any(|metric| metric == "chrfpp")
@@ -278,12 +275,8 @@ fn run_mt(
                 license_acknowledged: accept_cometkiwi_license,
             }),
     };
-    if config.bleu.is_none()
-        && config.chrf.is_none()
-        && config.chrfpp.is_none()
-        && config.cometkiwi.is_none()
-    {
-        bail!("至少启用一个 MT 指标：bleu、chrf、chrfpp 或 cometkiwi");
+    if config.bleu.is_none() && config.chrfpp.is_none() && config.cometkiwi.is_none() {
+        bail!("至少启用一个 MT 指标：bleu、chrfpp 或 cometkiwi");
     }
 
     let (results, summary) = evaluate_mt_samples(&samples, &config).context("MT 评测失败")?;
@@ -313,10 +306,9 @@ fn run_mt(
         }
         .with_context(|| format!("写入 MT 报告失败：{}", path.display()))?;
         eprintln!(
-            "完成：{} 条样本，BLEU={}，chrF={}，chrF++={}，COMETKiwi={}",
+            "完成：{} 句，BLEU={}，chrF++={}，COMETKiwi={}",
             report.summary.total_samples,
             format_metric(report.summary.bleu),
-            format_metric(report.summary.chrf),
             format_metric(report.summary.chrfpp),
             format_metric(report.summary.cometkiwi),
         );

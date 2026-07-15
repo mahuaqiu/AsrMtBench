@@ -34,16 +34,17 @@ COMETKiwi 当前是实验性 Marian 适配器。使用它前，需要用户自�
 评测 MT 字面指标：
 
 ```powershell
-.\asrmtbench.exe mt --source .\samples\mt-source.txt --reference .\samples\mt-reference.txt --hypothesis .\samples\mt-hypothesis.txt --metrics bleu,chrf --bleu-tokenizer zh --output .\reports\mt-report.json
+.\asrmtbench.exe mt --source .\samples\mt-source.txt --reference .\samples\mt-reference.txt --hypothesis .\samples\mt-hypothesis.txt --metrics bleu,chrfpp --bleu-tokenizer zh --output .\reports\mt-report.json
 ```
 
 MT 规则：
 
-- 启用 BLEU/chrF/chrF++ 时必须提供 `--reference`
+- 产品面指标为 **BLEU / chrF++ / COMETKiwi**（不再提供 chrF）
+- 启用 BLEU/chrF++ 时必须提供 `--reference`
 - 启用 COMETKiwi 时必须提供 `--source`
 - `--hypothesis` 始终必填
 - GUI 用「评测语言」代替 tokenizer 术语：中文→BLEU `zh`，英文→BLEU `13a`
-- 中文样例若用 `none` tokenizer，无空格的「你好世界」会与「你好 世界」整词对不上，BLEU 会变成 0；chrF 按字符算仍可为 100
+- 中文样例若用 `none` tokenizer，无空格的「你好世界」会与「你好 世界」整词对不上，BLEU 会变成 0
 
 ## GUI 使用
 
@@ -68,11 +69,11 @@ Windows 版本启动时会优先加载系统中的微软雅黑、黑体或宋体
 
 ## 报告说明
 
-- BLEU、chrF 和 chrF++ 以 0 到 100 的分数输出。
+- BLEU 与 chrF++ 以 0 到 100 的分数输出。
 - COMETKiwi 以 0 到 1 的逐句分数输出。
 - HTML 报告为单文件，可离线打开；用户文本会进行 HTML 转义。
-- 汇总卡含总字/词数与总句数，不含独立“样本数”卡。
-- HTML 顶部含错误图例：替换（红）、漏识（橙删除线）、多识（蓝下划线）。
+- ASR 汇总卡含总字/词数与总句数，不含独立“样本数”卡；对照区只标错误。
+- MT 报告与 ASR 同风格：三卡（BLEU / chrF++ / COMETKiwi）+ 整段对照（参考/待评）。
 
 ## 隐私与发布包
 

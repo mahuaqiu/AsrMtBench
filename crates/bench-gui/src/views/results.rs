@@ -278,7 +278,8 @@ fn append(
 
 fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
     if let Some(summary) = &app.mt_summary {
-        ui.columns(4, |columns| {
+        // 产品面只展示 BLEU / chrF++ / COMETKiwi，不展示 chrF
+        ui.columns(3, |columns| {
             metric_card(
                 &mut columns[0],
                 "BLEU",
@@ -288,42 +289,45 @@ fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
             );
             metric_card(
                 &mut columns[1],
-                "chrF",
-                &format_metric(summary.chrf),
+                "chrF++",
+                &format_metric(summary.chrfpp),
                 "0–100",
                 ACCENT_SER,
             );
             metric_card(
                 &mut columns[2],
-                "chrF++",
-                &format_metric(summary.chrfpp),
-                "0–100",
-                ACCENT_ENTITY,
-            );
-            metric_card(
-                &mut columns[3],
                 "COMETKiwi",
                 &format_metric(summary.cometkiwi),
                 "0–1 实验性",
-                TEXT,
+                ACCENT_ENTITY,
             );
         });
         ui.add_space(14.0);
     }
 
+    // 整段对照：风格贴近 ASR 报告（标签列 + 浅分隔线）
     egui::Frame::none()
         .fill(BG_PANEL)
         .stroke(egui::Stroke::new(1.0, BORDER))
         .rounding(egui::Rounding::same(12.0))
-        .inner_margin(egui::Margin::same(16.0))
+        .inner_margin(egui::Margin::symmetric(18.0, 16.0))
         .show(ui, |ui| {
-            ui.label(
-                RichText::new("句级结果")
-                    .strong()
-                    .color(Color32::from_rgb(0x33, 0x41, 0x55))
-                    .size(14.0),
-            );
-            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("整段对照")
+                        .strong()
+                        .color(Color32::from_rgb(0x33, 0x41, 0x55))
+                        .size(14.0),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        RichText::new("上参考 · 下待评 · 一句接一句")
+                            .size(11.0)
+                            .color(TEXT_SUB),
+                    );
+                });
+            });
+            ui.add_space(12.0);
             if app.mt_results.is_empty() {
                 ui.vertical_centered(|ui| {
                     ui.add_space(40.0);
@@ -341,7 +345,7 @@ fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
                 .show(ui, |ui| {
                     for (index, sample) in app.mt_results.iter().enumerate() {
                         if index > 0 {
-                            ui.add_space(8.0);
+                            ui.add_space(10.0);
                             let width = ui.available_width();
                             let (rect, _) = ui
                                 .allocate_exact_size(egui::vec2(width, 1.0), egui::Sense::hover());
@@ -350,30 +354,49 @@ fn draw_mt(ui: &mut egui::Ui, app: &WorkbenchApp) {
                                 0.0,
                                 Color32::from_rgb(0xF1, 0xF5, 0xF9),
                             );
-                            ui.add_space(8.0);
+                            ui.add_space(12.0);
                         }
-                        if let Some(source) = &sample.source {
-                            ui.label(RichText::new(format!("源文  {source}")).color(TEXT));
-                        }
-                        if !sample.references.is_empty() {
-                            ui.label(
-                                RichText::new(format!("参考  {}", sample.references.join(" || ")))
-                                    .color(TEXT),
-                            );
-                        }
-                        ui.label(RichText::new(format!("待评  {}", sample.hypothesis)).color(TEXT));
-                        ui.label(
-                            RichText::new(format!(
-                                "BLEU {} · chrF {} · COMETKiwi {}",
-                                format_metric(sample.bleu),
-                                format_metric(sample.chrf),
-                                format_metric(sample.cometkiwi)
-                            ))
-                            .size(11.0)
-                            .color(TEXT_MUTED),
-                        );
+                        draw_mt_pair(ui, sample);
                     }
                 });
+        });
+}
+
+fn draw_mt_pair(ui: &mut egui::Ui, sample: &bench_core::MtSampleResult) {
+    egui::Grid::new(format!("mt-pair-{}", sample.id))
+        .num_columns(2)
+        .spacing([10.0, 4.0])
+        .min_col_width(40.0)
+        .show(ui, |ui| {
+            if let Some(source) = &sample.source {
+                ui.label(RichText::new("源文").color(TEXT_SUB).size(11.0));
+                ui.label(RichText::new(source).color(TEXT).size(15.0));
+                ui.end_row();
+            }
+            if !sample.references.is_empty() {
+                ui.label(RichText::new("参考").color(TEXT_SUB).size(11.0));
+                ui.label(
+                    RichText::new(sample.references.join(" || "))
+                        .color(TEXT)
+                        .size(15.0),
+                );
+                ui.end_row();
+            }
+            ui.label(RichText::new("待评").color(TEXT_SUB).size(11.0));
+            ui.label(RichText::new(&sample.hypothesis).color(TEXT).size(15.0));
+            ui.end_row();
+            ui.label(RichText::new("分数").color(TEXT_SUB).size(11.0));
+            ui.label(
+                RichText::new(format!(
+                    "BLEU {} · chrF++ {} · COMETKiwi {}",
+                    format_metric(sample.bleu),
+                    format_metric(sample.chrfpp),
+                    format_metric(sample.cometkiwi)
+                ))
+                .size(12.0)
+                .color(TEXT_MUTED),
+            );
+            ui.end_row();
         });
 }
 

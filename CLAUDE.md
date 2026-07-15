@@ -39,7 +39,7 @@ cargo fmt --all
 
 # 本地运行 CLI
 cargo run -p asrmtbench -- asr --reference samples/asr-reference.txt --hypothesis samples/asr-hypothesis.txt --language chinese --entities samples/entities.txt --output reports/asr-report.html
-cargo run -p asrmtbench -- mt --source samples/mt-source.txt --reference samples/mt-reference.txt --hypothesis samples/mt-hypothesis.txt --metrics bleu,chrf --bleu-tokenizer zh --output reports/mt-report.json
+cargo run -p asrmtbench -- mt --source samples/mt-source.txt --reference samples/mt-reference.txt --hypothesis samples/mt-hypothesis.txt --metrics bleu,chrfpp --bleu-tokenizer zh --output reports/mt-report.json
 
 # 本地运行 GUI
 cargo run -p asrmtbench-gui
@@ -102,7 +102,7 @@ bench-cli ─┘
 
 - BLEU 兼容 SacreBLEU 语义；tokenizer：`none` / `13a` / `zh`；平滑：`none` / `exp` / `floor`。
 - 报告中保留 `compatibility` 字段（默认 `sacrebleu-2.x-compatible`）。
-- BLEU/chrF/chrF++ 输出 0–100；COMETKiwi 输出 0–1。
+- BLEU/chrF++ 输出 0–100；COMETKiwi 输出 0–1。产品面不暴露 chrF（仅 chrF++）。
 - BLEU **不要**先套 ASR 正规化再分词。
 
 ### COMETKiwi（实验性）

@@ -55,7 +55,6 @@ pub struct MtJob {
     pub reference: Option<PathBuf>,
     pub hypothesis: PathBuf,
     pub metrics_bleu: bool,
-    pub metrics_chrf: bool,
     pub metrics_chrfpp: bool,
     pub metrics_cometkiwi: bool,
     pub bleu_tokenizer: BleuTokenizer,
@@ -151,12 +150,13 @@ fn run_mt(
     cancel: Arc<AtomicBool>,
     sender: &mpsc::Sender<WorkerMessage>,
 ) -> Result<(), String> {
-    if !(job.metrics_bleu || job.metrics_chrf || job.metrics_chrfpp || job.metrics_cometkiwi) {
-        return Err("至少选择一个 MT 指标".to_owned());
+    // 产品面不再启用 chrF
+    if !(job.metrics_bleu || job.metrics_chrfpp || job.metrics_cometkiwi) {
+        return Err("至少选择一个 MT 指标：BLEU、chrF++ 或 COMETKiwi".to_owned());
     }
-    let needs_reference = job.metrics_bleu || job.metrics_chrf || job.metrics_chrfpp;
+    let needs_reference = job.metrics_bleu || job.metrics_chrfpp;
     if needs_reference && job.reference.is_none() {
-        return Err("启用 BLEU/chrF/chrF++ 时必须提供参考译文 TXT".to_owned());
+        return Err("启用 BLEU/chrF++ 时必须提供参考译文 TXT".to_owned());
     }
     if job.metrics_cometkiwi && job.source.is_none() {
         return Err("启用 COMETKiwi 时必须提供源文 TXT".to_owned());
@@ -181,7 +181,8 @@ fn run_mt(
             smoothing: BleuSmoothing::Exp,
             ..BleuConfig::default()
         }),
-        chrf: job.metrics_chrf.then(ChrfConfig::default),
+        // GUI 不再暴露 chrF，始终不计算
+        chrf: None,
         chrfpp: job.metrics_chrfpp.then(|| ChrfConfig {
             word_order: 2,
             ..ChrfConfig::default()

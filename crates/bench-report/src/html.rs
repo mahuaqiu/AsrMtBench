@@ -47,9 +47,7 @@ h1{color:var(--primary);font-size:22px;margin:0;font-weight:700}
 </style></head><body><main>"#,
     );
 
-    html.push_str(
-        "<header class=\"hero\"><h1>AsrMtBench ASR 评测报告</h1></header>",
-    );
+    html.push_str("<header class=\"hero\"><h1>AsrMtBench ASR 评测报告</h1></header>");
 
     html.push_str("<section class=\"cards\">");
     card(
