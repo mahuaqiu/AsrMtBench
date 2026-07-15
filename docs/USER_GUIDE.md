@@ -42,12 +42,14 @@ MT 规则：
 - 启用 BLEU/chrF/chrF++ 时必须提供 `--reference`
 - 启用 COMETKiwi 时必须提供 `--source`
 - `--hypothesis` 始终必填
+- GUI 用「评测语言」代替 tokenizer 术语：中文→BLEU `zh`，英文→BLEU `13a`
+- 中文样例若用 `none` tokenizer，无空格的「你好世界」会与「你好 世界」整词对不上，BLEU 会变成 0；chrF 按字符算仍可为 100
 
 ## GUI 使用
 
 1. 启动 `asrmtbench-gui.exe`（默认窗口约 1280×800，浅色靛蓝主题）。
 2. ASR：选择语言（中文/英文）→ 标准 TXT → 识别 TXT → 可选实体词典 → 输出文件夹（可不选，默认 `reports/`）。
-3. MT：勾选指标 → 按提示选择 TXT → 输出文件夹。
+3. MT：选评测语言（中文/英文，对应 BLEU 切分）→ 勾选指标 → 按提示选择 TXT → 输出文件夹。
 4. 点击运行。结果区显示五张指标卡（CER/WER、SER、Entity F1、总字/词数、总句数）与整段对照（只标替换/漏识/多识）。
 5. 报告自动写入所选文件夹（或默认 `reports/`），状态栏显示绝对路径。
 

@@ -13,6 +13,14 @@ use bench_core::{
     AsrLanguage, AsrSampleResult, BleuTokenizer, EvaluationSummary, MtEvaluationSummary,
     MtSampleResult,
 };
+
+/// MT 评测语言映射到 BLEU tokenizer（产品面不暴露 tokenizer 名称）
+fn mt_language_to_bleu_tokenizer(language: AsrLanguage) -> BleuTokenizer {
+    match language {
+        AsrLanguage::Chinese => BleuTokenizer::Zh,
+        AsrLanguage::English => BleuTokenizer::ThirteenA,
+    }
+}
 use eframe::egui::{self, RichText};
 
 use crate::{
@@ -37,7 +45,8 @@ pub struct WorkbenchApp {
     pub mt_reference_path: String,
     pub mt_hypothesis_path: String,
     pub output_dir: String,
-    pub bleu_tokenizer: BleuTokenizer,
+    /// MT 评测语言：中文→BLEU zh，英文→BLEU 13a（不向用户暴露 tokenizer 术语）
+    pub mt_language: AsrLanguage,
     pub metrics_bleu: bool,
     pub metrics_chrf: bool,
     pub metrics_chrfpp: bool,
@@ -68,7 +77,7 @@ impl Default for WorkbenchApp {
             mt_reference_path: String::new(),
             mt_hypothesis_path: String::new(),
             output_dir: String::new(),
-            bleu_tokenizer: BleuTokenizer::None,
+            mt_language: AsrLanguage::Chinese,
             metrics_bleu: true,
             metrics_chrf: true,
             metrics_chrfpp: false,
@@ -148,7 +157,7 @@ impl WorkbenchApp {
                     metrics_chrf: self.metrics_chrf,
                     metrics_chrfpp: self.metrics_chrfpp,
                     metrics_cometkiwi: self.metrics_cometkiwi,
-                    bleu_tokenizer: self.bleu_tokenizer.clone(),
+                    bleu_tokenizer: mt_language_to_bleu_tokenizer(self.mt_language),
                     cometkiwi_model_dir: self.cometkiwi_model_dir.clone(),
                     cometkiwi_runtime: self.cometkiwi_runtime.clone(),
                     cometkiwi_license_acknowledged: self.cometkiwi_license_acknowledged,
@@ -266,13 +275,10 @@ impl WorkbenchApp {
                     .show(ui, |ui| {
                         ui.set_height(ROW_H - 6.0);
                         ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.with_layout(
-                            egui::Layout::left_to_right(egui::Align::Center),
-                            |ui| {
-                                segment_button(ui, &mut self.task, TaskKind::Asr, "ASR");
-                                segment_button(ui, &mut self.task, TaskKind::Mt, "MT");
-                            },
-                        );
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            segment_button(ui, &mut self.task, TaskKind::Asr, "ASR");
+                            segment_button(ui, &mut self.task, TaskKind::Mt, "MT");
+                        });
                     });
                 if self.task != previous {
                     self.clear_results();
@@ -283,12 +289,10 @@ impl WorkbenchApp {
                     if self.running {
                         if ui
                             .add(
-                                egui::Button::new(
-                                    RichText::new("停止").color(theme::TEXT_MUTED),
-                                )
-                                .fill(theme::BG_APP)
-                                .stroke(egui::Stroke::new(1.0, theme::BORDER))
-                                .min_size(egui::vec2(72.0, ROW_H)),
+                                egui::Button::new(RichText::new("停止").color(theme::TEXT_MUTED))
+                                    .fill(theme::BG_APP)
+                                    .stroke(egui::Stroke::new(1.0, theme::BORDER))
+                                    .min_size(egui::vec2(72.0, ROW_H)),
                             )
                             .clicked()
                         {

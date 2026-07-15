@@ -71,8 +71,8 @@ enum Command {
         /// 启用指标，逗号分隔：bleu,chrf,chrfpp,cometkiwi
         #[arg(long, default_value = "bleu,chrf")]
         metrics: String,
-        /// BLEU tokenizer
-        #[arg(long, value_enum, default_value = "none")]
+        /// BLEU tokenizer（中文推荐 zh，英文推荐 13a；默认 zh，避免中文整词被 none 切成 0 分）
+        #[arg(long, value_enum, default_value = "zh")]
         bleu_tokenizer: BleuTokenizerArg,
         /// BLEU 平滑
         #[arg(long, value_enum, default_value = "exp")]

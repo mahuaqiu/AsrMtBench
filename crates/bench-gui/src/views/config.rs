@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use bench_core::{AsrLanguage, BleuTokenizer};
+use bench_core::AsrLanguage;
 use eframe::egui::{self, RichText};
 
 use crate::{
@@ -83,14 +83,39 @@ fn draw_asr(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
 }
 
 fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
+    let need_ref = app.metrics_bleu || app.metrics_chrf || app.metrics_chrfpp;
+    let need_src = app.metrics_cometkiwi;
+
+    // 与 ASR 一致：用评测语言代替「BLEU tokenizer」术语
+    if need_ref {
+        ui.label(
+            RichText::new("评测语言")
+                .color(TEXT_MUTED)
+                .strong()
+                .size(12.0),
+        );
+        ui.add_space(6.0);
+        language_chip(
+            ui,
+            &mut app.mt_language,
+            AsrLanguage::Chinese,
+            "中文 · BLEU zh",
+        );
+        ui.add_space(6.0);
+        language_chip(
+            ui,
+            &mut app.mt_language,
+            AsrLanguage::English,
+            "英文 · BLEU 13a",
+        );
+        ui.add_space(14.0);
+    }
+
     ui.label(RichText::new("指标").color(TEXT_MUTED).strong().size(12.0));
     ui.checkbox(&mut app.metrics_bleu, "BLEU");
     ui.checkbox(&mut app.metrics_chrf, "chrF");
     ui.checkbox(&mut app.metrics_chrfpp, "chrF++");
     ui.checkbox(&mut app.metrics_cometkiwi, "COMETKiwi（实验性）");
-
-    let need_ref = app.metrics_bleu || app.metrics_chrf || app.metrics_chrfpp;
-    let need_src = app.metrics_cometkiwi;
 
     ui.add_space(10.0);
     if need_src {
@@ -102,27 +127,6 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
         ui.add_space(8.0);
     }
     file_row(ui, "待评译文 TXT", &mut app.mt_hypothesis_path);
-
-    if need_ref {
-        ui.add_space(10.0);
-        ui.label(
-            RichText::new("BLEU tokenizer")
-                .color(TEXT_MUTED)
-                .strong()
-                .size(12.0),
-        );
-        egui::ComboBox::from_id_salt("bleu-tokenizer")
-            .selected_text(match app.bleu_tokenizer {
-                BleuTokenizer::None => "none",
-                BleuTokenizer::ThirteenA => "13a",
-                BleuTokenizer::Zh => "zh",
-            })
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut app.bleu_tokenizer, BleuTokenizer::None, "none");
-                ui.selectable_value(&mut app.bleu_tokenizer, BleuTokenizer::ThirteenA, "13a");
-                ui.selectable_value(&mut app.bleu_tokenizer, BleuTokenizer::Zh, "zh");
-            });
-    }
 
     if app.metrics_cometkiwi {
         ui.add_space(10.0);
