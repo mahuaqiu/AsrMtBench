@@ -18,7 +18,7 @@ use bench_core::{
 };
 use bench_io::{read_asr_txt_pair, read_mt_txt_set};
 use bench_mt::evaluate_samples as evaluate_mt_samples;
-use bench_report::{write_csv, write_html, write_json, write_mt_csv, write_mt_html, write_mt_json};
+use bench_report::{write_html, write_json, write_mt_html, write_mt_json};
 use eframe::egui;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -556,9 +556,8 @@ fn run_mt(
 fn write_asr_report(report: &bench_core::EvaluationReport, path: &Path) -> Result<(), String> {
     match extension(path).as_str() {
         "json" => write_json(report, path),
-        "csv" => write_csv(report, path),
         "html" | "htm" => write_html(report, path),
-        _ => return Err("ASR 导出文件必须使用 json、csv 或 html 扩展名".to_owned()),
+        _ => return Err("ASR 导出文件必须使用 json 或 html 扩展名".to_owned()),
     }
     .map_err(|error| error.to_string())
 }
@@ -566,9 +565,8 @@ fn write_asr_report(report: &bench_core::EvaluationReport, path: &Path) -> Resul
 fn write_mt_report(report: &bench_core::MtEvaluationReport, path: &Path) -> Result<(), String> {
     match extension(path).as_str() {
         "json" => write_mt_json(report, path),
-        "csv" => write_mt_csv(report, path),
         "html" | "htm" => write_mt_html(report, path),
-        _ => return Err("MT 导出文件必须使用 json、csv 或 html 扩展名".to_owned()),
+        _ => return Err("MT 导出文件必须使用 json 或 html 扩展名".to_owned()),
     }
     .map_err(|error| error.to_string())
 }

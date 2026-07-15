@@ -15,7 +15,7 @@ use bench_core::{
 };
 use bench_io::{read_asr_txt_pair, read_mt_txt_set};
 use bench_mt::evaluate_samples as evaluate_mt_samples;
-use bench_report::{write_csv, write_html, write_json, write_mt_csv, write_mt_html, write_mt_json};
+use bench_report::{write_html, write_json, write_mt_html, write_mt_json};
 use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
@@ -125,7 +125,6 @@ enum UnitArg {
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum OutputFormat {
     Json,
-    Csv,
     Html,
 }
 
@@ -280,7 +279,6 @@ fn run_mt(
     if let Some(path) = output {
         match output_format {
             OutputFormat::Json => write_mt_json(&report, &path),
-            OutputFormat::Csv => write_mt_csv(&report, &path),
             OutputFormat::Html => write_mt_html(&report, &path),
         }
         .with_context(|| format!("写入 MT 报告失败：{}", path.display()))?;
@@ -360,7 +358,6 @@ fn run_asr(
     if let Some(path) = output {
         match output_format {
             OutputFormat::Json => write_json(&report, &path),
-            OutputFormat::Csv => write_csv(&report, &path),
             OutputFormat::Html => write_html(&report, &path),
         }
         .with_context(|| format!("写入报告失败：{}", path.display()))?;
@@ -390,7 +387,6 @@ fn load_samples(
 fn format_from_path(path: &Path) -> Option<OutputFormat> {
     match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "json" => Some(OutputFormat::Json),
-        "csv" => Some(OutputFormat::Csv),
         "html" | "htm" => Some(OutputFormat::Html),
         _ => None,
     }
