@@ -16,7 +16,7 @@ use bench_core::{
     CometKiwiConfig, EvaluationSummary, MtEvaluationConfig, MtEvaluationSummary, MtSampleResult,
     REPORT_SCHEMA_VERSION, RunMetadata,
 };
-use bench_io::{read_asr_csv, read_asr_jsonl, read_mt_csv, read_mt_jsonl};
+use bench_io::{read_asr_csv, read_asr_jsonl, read_asr_txt_pair, read_mt_csv, read_mt_jsonl};
 use bench_mt::evaluate_samples as evaluate_mt_samples;
 use bench_report::{write_csv, write_html, write_json, write_mt_csv, write_mt_html, write_mt_json};
 use eframe::egui;
@@ -42,9 +42,19 @@ enum WorkerMessage {
     Cancelled,
 }
 
+enum AsrInput {
+    Structured(PathBuf),
+    TxtPair {
+        reference: PathBuf,
+        hypothesis: PathBuf,
+    },
+}
+
 struct WorkbenchApp {
     task: TaskKind,
     input_path: String,
+    asr_reference_path: String,
+    asr_hypothesis_path: String,
     output_path: String,
     asr_unit: AsrUnit,
     bleu_tokenizer: BleuTokenizer,
@@ -72,6 +82,8 @@ impl Default for WorkbenchApp {
         Self {
             task: TaskKind::Asr,
             input_path: String::new(),
+            asr_reference_path: String::new(),
+            asr_hypothesis_path: String::new(),
             output_path: String::new(),
             asr_unit: AsrUnit::Character,
             bleu_tokenizer: BleuTokenizer::None,
@@ -82,7 +94,7 @@ impl Default for WorkbenchApp {
             cometkiwi_model_dir: String::new(),
             cometkiwi_runtime: String::new(),
             cometkiwi_license_acknowledged: false,
-            status: "请输入 CSV 或 JSONL 路径".to_owned(),
+            status: "请选择两个 UTF-8 TXT 文件，或使用结构化输入".to_owned(),
             progress: 0.0,
             running: false,
             cancel: None,
@@ -101,11 +113,34 @@ impl WorkbenchApp {
         if self.running {
             return;
         }
-        let input = PathBuf::from(self.input_path.trim());
-        if input.as_os_str().is_empty() {
-            self.status = "请输入输入文件路径".to_owned();
-            return;
-        }
+        let input = match self.task {
+            TaskKind::Asr => {
+                let reference = self.asr_reference_path.trim();
+                let hypothesis = self.asr_hypothesis_path.trim();
+                if !reference.is_empty() || !hypothesis.is_empty() {
+                    if reference.is_empty() || hypothesis.is_empty() {
+                        self.status = "请同时选择标准文本和识别文本 TXT".to_owned();
+                        return;
+                    }
+                    AsrInput::TxtPair {
+                        reference: PathBuf::from(reference),
+                        hypothesis: PathBuf::from(hypothesis),
+                    }
+                } else if self.input_path.trim().is_empty() {
+                    self.status = "请选择 ASR 输入文件".to_owned();
+                    return;
+                } else {
+                    AsrInput::Structured(PathBuf::from(self.input_path.trim()))
+                }
+            }
+            TaskKind::Mt => {
+                if self.input_path.trim().is_empty() {
+                    self.status = "请选择输入文件".to_owned();
+                    return;
+                }
+                AsrInput::Structured(PathBuf::from(self.input_path.trim()))
+            }
+        };
         let (sender, receiver) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancel_for_worker = Arc::clone(&cancelled);
@@ -134,7 +169,10 @@ impl WorkbenchApp {
             let result = match task {
                 TaskKind::Asr => run_asr(input, output, unit, cancel_for_worker, &sender),
                 TaskKind::Mt => run_mt(
-                    input,
+                    match input {
+                        AsrInput::Structured(path) => path,
+                        AsrInput::TxtPair { .. } => unreachable!("MT 不使用双 TXT 输入"),
+                    },
                     output,
                     tokenizer,
                     metrics,
@@ -222,22 +260,27 @@ impl WorkbenchApp {
 
     fn draw_config(&mut self, ui: &mut egui::Ui) {
         ui.heading("任务配置");
-        ui.label("输入文件路径");
-        ui.text_edit_singleline(&mut self.input_path);
-        ui.label("导出文件路径（可选，扩展名决定格式）");
-        ui.text_edit_singleline(&mut self.output_path);
-        ui.separator();
         match self.task {
             TaskKind::Asr => {
+                ui.label("ASR 输入");
+                ui.small("推荐：两个 UTF-8 TXT 文件，每行对应一个样本。");
+                file_picker_row(ui, "标准文本 TXT", &mut self.asr_reference_path, false);
+                file_picker_row(ui, "识别文本 TXT", &mut self.asr_hypothesis_path, false);
+                ui.collapsing("高级：结构化单文件输入", |ui| {
+                    ui.small("兼容 CSV、JSONL/NDJSON，需包含 id、reference、hypothesis 列或字段。");
+                    file_picker_row(ui, "CSV/JSONL", &mut self.input_path, false);
+                });
+                ui.separator();
                 ui.label("评测单位");
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.asr_unit, AsrUnit::Character, "字符 CER");
                     ui.selectable_value(&mut self.asr_unit, AsrUnit::Word, "单词 WER");
-                    ui.selectable_value(&mut self.asr_unit, AsrUnit::Grapheme, "字素");
+                    ui.selectable_value(&mut self.asr_unit, AsrUnit::Grapheme, "字素 CER");
                 });
-                ui.small("输入支持包含 id、reference、hypothesis 的 CSV 或 JSONL。");
+                ui.small("字素是用户感知的最小字符单元，例如带组合音标的字母或一个完整 emoji；中文通常与字符相同。");
             }
             TaskKind::Mt => {
+                file_picker_row(ui, "输入文件", &mut self.input_path, false);
                 ui.label("指标");
                 ui.checkbox(&mut self.metrics_bleu, "BLEU");
                 ui.checkbox(&mut self.metrics_chrf, "chrF");
@@ -252,7 +295,7 @@ impl WorkbenchApp {
                         &mut self.cometkiwi_license_acknowledged,
                         "已阅读 CC BY-NC-SA 4.0 许可",
                     );
-                    ui.small("官方固定样例尚未完成比对，当前功能仅供实验验证。");
+                    ui.small("官方固定样例尚未完成权威分数比对，当前功能仅供实验验证。");
                 }
                 ui.label("BLEU tokenizer");
                 egui::ComboBox::from_id_salt("bleu-tokenizer")
@@ -273,8 +316,9 @@ impl WorkbenchApp {
                 ui.small("MT 输入支持 reference、reference_2... 列或 references JSON 数组。");
             }
         }
+        ui.separator();
+        file_picker_row(ui, "输出报告（可选）", &mut self.output_path, true);
     }
-
     fn draw_results(&mut self, ui: &mut egui::Ui) {
         ui.heading("结果");
         if self.running {
@@ -386,15 +430,39 @@ impl eframe::App for WorkbenchApp {
     }
 }
 
+fn file_picker_row(ui: &mut egui::Ui, label: &str, value: &mut String, save: bool) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.add(egui::TextEdit::singleline(value).desired_width(220.0));
+        let button_label = if save { "选择" } else { "浏览" };
+        if ui.button(button_label).clicked() {
+            let selected = if save {
+                rfd::FileDialog::new().save_file()
+            } else {
+                rfd::FileDialog::new().pick_file()
+            };
+            if let Some(path) = selected {
+                *value = path.display().to_string();
+            }
+        }
+    });
+}
+
 fn run_asr(
-    input: PathBuf,
+    input: AsrInput,
     output: Option<PathBuf>,
     unit: AsrUnit,
     cancelled: Arc<AtomicBool>,
     sender: &mpsc::Sender<WorkerMessage>,
 ) -> Result<(), String> {
     let _ = sender.send(WorkerMessage::Progress("正在读取 ASR 数据...".to_owned()));
-    let samples = load_asr(&input)?;
+    let samples = match input {
+        AsrInput::Structured(path) => load_asr(&path)?,
+        AsrInput::TxtPair {
+            reference,
+            hypothesis,
+        } => read_asr_txt_pair(&reference, &hypothesis).map_err(|error| error.to_string())?,
+    };
     if cancelled.load(Ordering::Relaxed) {
         let _ = sender.send(WorkerMessage::Cancelled);
         return Ok(());
@@ -485,7 +553,7 @@ fn load_asr(path: &Path) -> Result<Vec<bench_core::AsrSample>, String> {
     match extension(path).as_str() {
         "csv" => read_asr_csv(path).map_err(|error| error.to_string()),
         "jsonl" | "ndjson" => read_asr_jsonl(path).map_err(|error| error.to_string()),
-        _ => Err("输入必须是 CSV 或 JSONL".to_owned()),
+        _ => Err("输入必须是 CSV、JSONL 或 TXT 双文件".to_owned()),
     }
 }
 
@@ -493,7 +561,7 @@ fn load_mt(path: &Path) -> Result<Vec<bench_core::MtSample>, String> {
     match extension(path).as_str() {
         "csv" => read_mt_csv(path).map_err(|error| error.to_string()),
         "jsonl" | "ndjson" => read_mt_jsonl(path).map_err(|error| error.to_string()),
-        _ => Err("输入必须是 CSV 或 JSONL".to_owned()),
+        _ => Err("输入必须是 CSV、JSONL 或 TXT 双文件".to_owned()),
     }
 }
 

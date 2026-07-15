@@ -17,3 +17,4 @@ bench-io.workspace = true
 bench-mt.workspace = true
 bench-report.workspace = true
 eframe.workspace = true
+rfd.workspace = true

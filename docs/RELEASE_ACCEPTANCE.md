@@ -13,7 +13,7 @@
 以下项目需要在干净的 Windows 10/11 x64 虚拟机或实体机执行，当前仓库环境未完成该外部验收：
 
 1. 解压 ZIP 后在未安装 Rust、Python 的环境启动 CLI 和 GUI。
-2. 使用 `samples/asr.csv` 和 `samples/mt.jsonl` 完成评测并导出 JSON、CSV、HTML。
+2. 使用 `samples/asr-reference.txt`、`samples/asr-hypothesis.txt` 和 `samples/mt.jsonl` 完成评测并导出 JSON、CSV、HTML。
 3. 检查 GUI 运行、取消、失败提示和窗口尺寸下的布局。
 4. 检查 Windows 长路径、中文路径和 UTF-8 BOM 输入。
 5. 记录二进制版本、Git 提交、启动时间和基本内存占用。

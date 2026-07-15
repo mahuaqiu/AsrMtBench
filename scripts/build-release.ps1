@@ -28,6 +28,8 @@ try {
     Copy-Item (Join-Path $root "docs\COMETKIWI_VALIDATION.md") $package
     Copy-Item (Join-Path $root "licenses\THIRD_PARTY.md") (Join-Path $package "licenses")
     Copy-Item (Join-Path $root "samples\asr.csv") (Join-Path $package "samples")
+    Copy-Item (Join-Path $root "samples\asr-reference.txt") (Join-Path $package "samples")
+    Copy-Item (Join-Path $root "samples\asr-hypothesis.txt") (Join-Path $package "samples")
     Copy-Item (Join-Path $root "samples\mt.jsonl") (Join-Path $package "samples")
     Copy-Item (Join-Path $root "config.example.toml") $package
 

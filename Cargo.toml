@@ -27,6 +27,7 @@ bench-io = { path = "crates/bench-io" }
 bench-report = { path = "crates/bench-report" }
 bench-marian = { path = "crates/bench-marian" }
 eframe = "0.29"
+rfd = "0.15"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 csv = "1"
