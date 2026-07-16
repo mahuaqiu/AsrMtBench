@@ -14,8 +14,8 @@ Cargo 依赖的许可证和版本以 `Cargo.lock`、各依赖 crate 的发布元
 
 ## COMETKiwi 模型
 
-`Unbabel/wmt22-cometkiwi-da-marian` 的模型许可证为 `CC BY-NC-SA 4.0`，包含非商业用途限制。模型权重不随本项目发布包分发。使用者必须自行取得模型并确认许可条件。
+`Unbabel/wmt22-cometkiwi-da-marian` 的模型许可证为 `CC BY-NC-SA 4.0`，包含非商业用途限制。模型权重不随本项目发布包分发。使用者必须自行取得模型，将其放入程序目录下的 `wmt22-cometkiwi-da-marian`，并确认许可条件。
 
 ## Marian 运行时
 
-Marian 运行时不是本仓库的依赖，也不随默认发布包分发。若未来随发布包提供，必须在发布前补充其版本、动态库、依赖和可分发许可证原文。
+Marian 运行时由发布包提供 `marian.exe`、`marian-scorer.exe` 和 `libopenblas.dll`。发布前必须补充其版本、动态库、依赖和可分发许可证原文。

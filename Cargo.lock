@@ -556,8 +556,6 @@ name = "bench-marian"
 version = "0.1.0"
 dependencies = [
  "bench-core",
- "serde",
- "serde_json",
  "sha2",
  "thiserror 2.0.18",
 ]

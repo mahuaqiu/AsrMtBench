@@ -1,0 +1,3 @@
+marian.exe filter=lfs diff=lfs merge=lfs -text
+marian-scorer.exe filter=lfs diff=lfs merge=lfs -text
+libopenblas.dll filter=lfs diff=lfs merge=lfs -text

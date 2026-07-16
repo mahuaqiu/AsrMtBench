@@ -44,11 +44,11 @@ cargo run -p asrmtbench -- mt --source samples/mt-source.txt --reference samples
 # 本地运行 GUI
 cargo run -p asrmtbench-gui
 
-# 发布包（生成 dist/AsrMtBench-<ver>-windows-x64.zip）
-.\scripts\build-release.ps1
+# 发布包（双击运行，生成 dist/AsrMtBench-<ver>-windows-x64.zip）
+.\scripts\build-release.bat
 ```
 
-发布脚本默认目标为 `x86_64-pc-windows-msvc`，使用 `--locked`，**不**打入模型权重与 Marian 运行时。
+发布脚本默认目标为 `x86_64-pc-windows-msvc`，使用 `--locked`，打入程序目录同层的 `marian.exe`、`marian-scorer.exe` 与 `libopenblas.dll`，不打入模型权重。
 
 ## Workspace 架构
 
@@ -108,7 +108,7 @@ bench-cli ─┘
 ### COMETKiwi（实验性）
 
 - 模型：`Unbabel/wmt22-cometkiwi-da-marian`，许可 **CC BY-NC-SA 4.0**，使用前必须用户确认（CLI：`--accept-cometkiwi-license`）。
-- 输入 `source` + `hypothesis`，无 `reference`；经 Marian 子进程，协议为 JSONL。
+- 输入 `source` + `hypothesis`，无 `reference`；经程序目录下的 `marian.exe evaluate` 推理。
 - **阶段 5 权威分数比对未完成**，不得当作正式默认能力；不自动下载模型、不读 HF token、不把权重提交仓库或打进发布包。
 - 配置模板：`config.example.toml`。
 
@@ -141,4 +141,4 @@ bench-cli ─┘
 | `docs/COMETKIWI_VALIDATION.md` | COMETKiwi 未完成验证清单 |
 | `docs/RELEASE_ACCEPTANCE.md` | 发布验收状态与实机检查项 |
 | `licenses/THIRD_PARTY.md` | 第三方与模型许可说明 |
-| `scripts/build-release.ps1` | Windows x64 发布打包 |
+| `scripts/build-release.bat` | Windows x64 发布打包 |

@@ -89,12 +89,6 @@ enum Command {
         /// 输出格式；未指定时根据输出文件扩展名推断
         #[arg(long, value_enum)]
         format: Option<OutputFormat>,
-        /// COMETKiwi 本地模型目录
-        #[arg(long)]
-        model_dir: Option<PathBuf>,
-        /// Marian 运行时可执行文件
-        #[arg(long)]
-        runtime: Option<PathBuf>,
         /// 启动超时（毫秒）
         #[arg(long, default_value_t = 30000)]
         startup_timeout_ms: u64,
@@ -147,8 +141,6 @@ fn main() -> Result<()> {
             lowercase,
             output,
             format,
-            model_dir,
-            runtime,
             startup_timeout_ms,
             batch_timeout_ms,
             accept_cometkiwi_license,
@@ -163,8 +155,6 @@ fn main() -> Result<()> {
             lowercase,
             output,
             format,
-            model_dir,
-            runtime,
             startup_timeout_ms,
             batch_timeout_ms,
             accept_cometkiwi_license,
@@ -205,8 +195,6 @@ fn run_mt(
     lowercase: bool,
     output: Option<PathBuf>,
     format: Option<OutputFormat>,
-    model_dir: Option<PathBuf>,
-    runtime: Option<PathBuf>,
     startup_timeout_ms: u64,
     batch_timeout_ms: u64,
     accept_cometkiwi_license: bool,
@@ -262,13 +250,6 @@ fn run_mt(
             .iter()
             .any(|metric| metric == "cometkiwi")
             .then(|| CometKiwiConfig {
-                model_dir: model_dir
-                    .as_deref()
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_default(),
-                runtime_executable: runtime
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_default(),
                 expected_runtime_version: None,
                 startup_timeout_ms,
                 batch_timeout_ms,

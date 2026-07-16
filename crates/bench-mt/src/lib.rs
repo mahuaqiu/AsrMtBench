@@ -35,12 +35,11 @@ pub fn evaluate_samples(
                 "模型验证未通过或尚未确认 CC BY-NC-SA 4.0 许可".to_owned(),
             ));
         }
-        let provider = bench_marian::MarianProvider::new(
-            &comet_config.runtime_executable,
-            &comet_config.model_dir,
+        let provider = bench_marian::MarianProvider::from_application_directory(
             std::time::Duration::from_millis(comet_config.startup_timeout_ms),
             std::time::Duration::from_millis(comet_config.batch_timeout_ms),
-        );
+        )
+        .map_err(|error| MtError::CometKiwiValidation(error.to_string()))?;
         let validation = provider
             .validate()
             .map_err(|error| MtError::CometKiwiValidation(error.to_string()))?;

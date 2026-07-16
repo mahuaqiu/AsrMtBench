@@ -5,7 +5,7 @@
 - `cargo fmt --all`（建议执行）。
 - `cargo test --workspace` 通过。
 - `cargo check --workspace` 通过。
-- 发布脚本使用 `--locked` 构建，不下载模型，不包含 Marian 运行时。
+- 发布脚本使用 `--locked` 构建，复制同目录的 `marian.exe`、`marian-scorer.exe` 和 `libopenblas.dll`，不下载或打入模型权重。
 - 示例输入、用户手册、配置模板和许可证说明已纳入发布包清单。
 
 ## 2026-07-15 GUI/ASR 收紧相关验收

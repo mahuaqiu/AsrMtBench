@@ -3,10 +3,8 @@ application = "AsrMtBench"
 [release]
 target = "x86_64-pc-windows-msvc"
 include_models = false
-include_marian_runtime = false
+include_marian_runtime = true
 
 [cometkiwi]
 enabled = false
-model_dir = "models/wmt22-cometkiwi-da-marian"
-runtime = "runtimes/marian.exe"
 license_acknowledged = false

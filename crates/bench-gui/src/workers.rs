@@ -58,8 +58,6 @@ pub struct MtJob {
     pub metrics_chrfpp: bool,
     pub metrics_cometkiwi: bool,
     pub bleu_tokenizer: BleuTokenizer,
-    pub cometkiwi_model_dir: String,
-    pub cometkiwi_runtime: String,
     pub output_dir: String,
 }
 
@@ -188,8 +186,6 @@ fn run_mt(
             ..ChrfConfig::default()
         }),
         cometkiwi: job.metrics_cometkiwi.then(|| CometKiwiConfig {
-            model_dir: job.cometkiwi_model_dir,
-            runtime_executable: job.cometkiwi_runtime,
             expected_runtime_version: None,
             startup_timeout_ms: 30_000,
             batch_timeout_ms: 120_000,

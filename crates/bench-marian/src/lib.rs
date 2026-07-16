@@ -12,11 +12,13 @@ use bench_core::{
     MetricMetadata, SemanticSample, SemanticScore, ValidationIssue, ValidationReport,
     ValidationSeverity,
 };
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub const MODEL_LICENSE: &str = "CC BY-NC-SA 4.0";
+pub const MODEL_DIRECTORY_NAME: &str = "wmt22-cometkiwi-da-marian";
+pub const RUNTIME_EXECUTABLE_NAME: &str = "marian.exe";
+pub const OPENBLAS_DLL_NAME: &str = "libopenblas.dll";
 
 #[derive(Debug, Error)]
 pub enum MarianError {
@@ -24,6 +26,14 @@ pub enum MarianError {
     MissingModelDirectory(PathBuf),
     #[error("Marian 运行时不存在：{0}")]
     MissingRuntime(PathBuf),
+    #[error("Marian 运行时依赖不存在：{0}")]
+    MissingRuntimeDependency(PathBuf),
+    #[error("模型文件不存在：{0}")]
+    MissingModelFile(PathBuf),
+    #[error("模型词表不存在：{0}")]
+    MissingVocabulary(PathBuf),
+    #[error("COMETKiwi 资源校验失败：{0}")]
+    Validation(String),
     #[error("模型目录读取失败：{0}")]
     ModelRead(#[from] std::io::Error),
     #[error("模型目录没有可验证文件：{0}")]
@@ -38,8 +48,6 @@ pub enum MarianError {
     Protocol(String),
     #[error("分数越界：{score}，期望范围为 0 到 1")]
     ScoreOutOfRange { score: f64 },
-    #[error("输出 ID 与输入不一致：期望 {expected}，实际 {actual}")]
-    IdMismatch { expected: String, actual: String },
 }
 
 pub trait SemanticMetricProvider: Send + Sync {
@@ -57,20 +65,33 @@ pub struct MarianProvider {
     metadata: MetricMetadata,
 }
 
-#[derive(Debug, Serialize)]
-struct RuntimeRequest<'a> {
-    id: &'a str,
-    source: &'a str,
-    hypothesis: &'a str,
-}
-
-#[derive(Debug, Deserialize)]
-struct RuntimeResponse {
-    id: String,
-    score: f64,
-}
-
 impl MarianProvider {
+    pub fn from_application_directory(
+        startup_timeout: Duration,
+        batch_timeout: Duration,
+    ) -> Result<Self, MarianError> {
+        let executable = std::env::current_exe()
+            .map_err(|error| MarianError::Validation(format!("无法确定程序所在目录：{error}")))?;
+        let application_directory = executable.parent().ok_or_else(|| {
+            MarianError::Validation(format!("程序路径没有父目录：{}", executable.display()))
+        })?;
+        let model_dir = application_directory.join(MODEL_DIRECTORY_NAME);
+        let runtime = application_directory.join(RUNTIME_EXECUTABLE_NAME);
+        let runtime_dependency = application_directory.join(OPENBLAS_DLL_NAME);
+        if !runtime.is_file() {
+            return Err(MarianError::MissingRuntime(runtime));
+        }
+        if !runtime_dependency.is_file() {
+            return Err(MarianError::MissingRuntimeDependency(runtime_dependency));
+        }
+        Ok(Self::new(
+            runtime,
+            model_dir,
+            startup_timeout,
+            batch_timeout,
+        ))
+    }
+
     pub fn new(
         runtime: impl Into<PathBuf>,
         model_dir: impl Into<PathBuf>,
@@ -144,6 +165,31 @@ impl SemanticMetricProvider for MarianProvider {
                 message: format!("Marian 运行时不存在：{}", self.runtime.display()),
             });
         }
+        let runtime_dependency = self
+            .runtime
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join(OPENBLAS_DLL_NAME);
+        if !runtime_dependency.is_file() {
+            issues.push(ValidationIssue {
+                severity: ValidationSeverity::Error,
+                message: format!("Marian 运行时依赖不存在：{}", runtime_dependency.display()),
+            });
+        }
+        if self.model_dir.is_dir() {
+            if let Err(error) = model_file(&self.model_dir) {
+                issues.push(ValidationIssue {
+                    severity: ValidationSeverity::Error,
+                    message: error.to_string(),
+                });
+            }
+            if let Err(error) = vocabulary_file(&self.model_dir) {
+                issues.push(ValidationIssue {
+                    severity: ValidationSeverity::Error,
+                    message: error.to_string(),
+                });
+            }
+        }
         issues.push(ValidationIssue {
             severity: ValidationSeverity::Warning,
             message: "尚未完成官方 wmt22-cometkiwi-da-marian 分数对比，当前适配器保持实验性状态"
@@ -164,37 +210,60 @@ impl SemanticMetricProvider for MarianProvider {
         }
         let validation = self.validate()?;
         if !validation.valid {
-            return Err(MarianError::MissingModelDirectory(self.model_dir.clone()));
+            return Err(MarianError::Validation(
+                validation
+                    .issues
+                    .iter()
+                    .filter(|issue| issue.severity == ValidationSeverity::Error)
+                    .map(|issue| issue.message.as_str())
+                    .collect::<Vec<_>>()
+                    .join("；"),
+            ));
         }
+        let model_file = model_file(&self.model_dir)?;
+        let vocabulary = vocabulary_file(&self.model_dir)?;
+        let temporary_directory = temporary_input_directory()?;
+        let source_file = temporary_directory.join("source.txt");
+        let hypothesis_file = temporary_directory.join("hypothesis.txt");
+        write_input_file(
+            &source_file,
+            samples.iter().map(|sample| sample.source.as_str()),
+        )?;
+        write_input_file(
+            &hypothesis_file,
+            samples.iter().map(|sample| sample.hypothesis.as_str()),
+        )?;
         let mut child = Command::new(&self.runtime)
-            .arg("--model-dir")
-            .arg(&self.model_dir)
-            .arg("--input-format")
-            .arg("jsonl")
-            .arg("--output-format")
-            .arg("jsonl")
-            .stdin(Stdio::piped())
+            .arg("evaluate")
+            .arg("--model")
+            .arg(&model_file)
+            .arg("--vocabs")
+            .arg(&vocabulary)
+            .arg(&vocabulary)
+            .arg("--input-types")
+            .arg("sequence")
+            .arg("sequence")
+            .arg("--train-sets")
+            .arg(&source_file)
+            .arg(&hypothesis_file)
+            .arg("--output")
+            .arg("stdout")
+            .arg("--cpu-threads")
+            .arg("1")
+            .arg("--mini-batch")
+            .arg("1")
+            .arg("--maxi-batch")
+            .arg("1")
+            .arg("--average")
+            .arg("skip")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
+            .current_dir(self.runtime.parent().unwrap_or_else(|| Path::new(".")))
             .spawn()
-            .map_err(|error| MarianError::Spawn(error.to_string()))?;
-        let mut stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| MarianError::Spawn("无法获取运行时 stdin".to_owned()))?;
-        for sample in samples {
-            serde_json::to_writer(
-                &mut stdin,
-                &RuntimeRequest {
-                    id: &sample.id,
-                    source: &sample.source,
-                    hypothesis: &sample.hypothesis,
-                },
-            )
-            .map_err(|error| MarianError::Protocol(error.to_string()))?;
-            stdin.write_all(b"\n").map_err(MarianError::ModelRead)?;
-        }
-        drop(stdin);
+            .map_err(|error| {
+                let _ = fs::remove_dir_all(&temporary_directory);
+                MarianError::Spawn(error.to_string())
+            })?;
         let stdout = child
             .stdout
             .take()
@@ -230,16 +299,20 @@ impl SemanticMetricProvider for MarianProvider {
                     .and_then(Result::ok)
                     .unwrap_or_default();
                 if !status.success() {
+                    let _ = fs::remove_dir_all(&temporary_directory);
                     return Err(MarianError::RuntimeExit(
                         status.code(),
                         error_lines.join("\n"),
                     ));
                 }
-                return parse_scores(samples, &lines);
+                let result = parse_scores(samples, &lines);
+                let _ = fs::remove_dir_all(&temporary_directory);
+                return result;
             }
             if Instant::now() >= deadline {
                 let _ = child.kill();
                 let _ = child.wait();
+                let _ = fs::remove_dir_all(&temporary_directory);
                 return Err(MarianError::Timeout {
                     timeout_ms: self.startup_timeout.max(self.batch_timeout).as_millis() as u64,
                 });
@@ -247,6 +320,69 @@ impl SemanticMetricProvider for MarianProvider {
             std::thread::sleep(Duration::from_millis(10));
         }
     }
+}
+
+fn model_file(model_dir: &Path) -> Result<PathBuf, MarianError> {
+    let mut candidates = fs::read_dir(model_dir)
+        .map_err(MarianError::ModelRead)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && matches!(
+                    path.extension().and_then(|extension| extension.to_str()),
+                    Some("bin") | Some("npz")
+                )
+        })
+        .collect::<Vec<_>>();
+    candidates.sort_by_key(|path| {
+        if path.extension().and_then(|extension| extension.to_str()) == Some("bin") {
+            0
+        } else {
+            1
+        }
+    });
+    candidates
+        .into_iter()
+        .next()
+        .ok_or_else(|| MarianError::MissingModelFile(model_dir.join("*.bin 或 *.npz")))
+}
+
+fn vocabulary_file(model_dir: &Path) -> Result<PathBuf, MarianError> {
+    let vocabulary = model_dir.join("vocab.spm");
+    if vocabulary.is_file() {
+        Ok(vocabulary)
+    } else {
+        Err(MarianError::MissingVocabulary(vocabulary))
+    }
+}
+
+fn temporary_input_directory() -> Result<PathBuf, MarianError> {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    let directory = std::env::temp_dir().join(format!(
+        "asrmtbench-cometkiwi-{}-{nonce}",
+        std::process::id(),
+    ));
+    fs::create_dir_all(&directory).map_err(MarianError::ModelRead)?;
+    Ok(directory)
+}
+
+fn write_input_file<'a>(
+    path: &Path,
+    lines: impl Iterator<Item = &'a str>,
+) -> Result<(), MarianError> {
+    let mut file = File::create(path).map_err(MarianError::ModelRead)?;
+    for line in lines {
+        let line = line
+            .replace('\r', " ")
+            .replace('\n', " ")
+            .replace('\t', " ");
+        writeln!(file, "{line}").map_err(MarianError::ModelRead)?;
+    }
+    Ok(())
 }
 
 fn parse_scores(
@@ -262,22 +398,18 @@ fn parse_scores(
     }
     let mut scores = Vec::with_capacity(lines.len());
     for (sample, line) in samples.iter().zip(lines) {
-        let response: RuntimeResponse =
-            serde_json::from_str(line).map_err(|error| MarianError::Protocol(error.to_string()))?;
-        if response.id != sample.id {
-            return Err(MarianError::IdMismatch {
-                expected: sample.id.clone(),
-                actual: response.id,
-            });
-        }
-        if !(0.0..=1.0).contains(&response.score) || !response.score.is_finite() {
-            return Err(MarianError::ScoreOutOfRange {
-                score: response.score,
-            });
+        let score = line
+            .split_whitespace()
+            .next()
+            .ok_or_else(|| MarianError::Protocol("Marian 输出了空行".to_owned()))?
+            .parse::<f64>()
+            .map_err(|error| MarianError::Protocol(error.to_string()))?;
+        if !(0.0..=1.0).contains(&score) || !score.is_finite() {
+            return Err(MarianError::ScoreOutOfRange { score });
         }
         scores.push(SemanticScore {
             id: sample.id.clone(),
-            score: response.score,
+            score,
         });
     }
     Ok(scores)
@@ -380,8 +512,7 @@ mod tests {
             source: "a".to_owned(),
             hypothesis: "b".to_owned(),
         }];
-        let error = parse_scores(&samples, &[r#"{"id":"1","score":1.2}"#.to_owned()])
-            .expect_err("越界分数应失败");
+        let error = parse_scores(&samples, &["1.2".to_owned()]).expect_err("越界分数应失败");
         assert!(matches!(error, MarianError::ScoreOutOfRange { .. }));
     }
 
@@ -428,21 +559,17 @@ mod tests {
 
     #[test]
     fn 输出条数不一致时失败() {
-        let error = parse_scores(&sample_batch(), &[r#"{"id":"1","score":0.5}"#.to_owned()])
-            .expect_err("输出条数不一致应失败");
+        let error =
+            parse_scores(&sample_batch(), &["0.5".to_owned()]).expect_err("输出条数不一致应失败");
         assert!(matches!(error, MarianError::Protocol(message) if message.contains("输出条数")));
     }
 
     #[test]
-    fn 输出顺序不一致时失败() {
-        let lines = vec![
-            r#"{"id":"2","score":0.5}"#.to_owned(),
-            r#"{"id":"1","score":0.5}"#.to_owned(),
-        ];
-        let error = parse_scores(&sample_batch(), &lines).expect_err("输出 ID 顺序不一致应失败");
-        assert!(
-            matches!(error, MarianError::IdMismatch { expected, actual } if expected == "1" && actual == "2")
-        );
+    fn scorer_输出分数时可以解析() {
+        let lines = vec!["0.5".to_owned(), "0.75".to_owned()];
+        let scores = parse_scores(&sample_batch(), &lines).expect("Marian 分数应能解析");
+        assert_eq!(scores[0].score, 0.5);
+        assert_eq!(scores[1].score, 0.75);
     }
 
     #[test]
@@ -452,8 +579,7 @@ mod tests {
             source: "a".to_owned(),
             hypothesis: "b".to_owned(),
         }];
-        let error = parse_scores(&samples, &[r#"{"id":"1","score":"bad"}"#.to_owned()])
-            .expect_err("非数值分数应失败");
+        let error = parse_scores(&samples, &["bad".to_owned()]).expect_err("非数值分数应失败");
         assert!(matches!(error, MarianError::Protocol(_)));
     }
 }

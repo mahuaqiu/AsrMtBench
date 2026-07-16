@@ -10,7 +10,7 @@
 - 阶段 0～2：已完成并提交，包含 Workspace、ASR 核心、CLI、JSON/HTML 报告。
 - 阶段 3：已完成并提交，包含 BLEU、`none`/`13a`/`zh` tokenizer、平滑、chrF/chrF++、MT CLI 和报告。
 - 阶段 4：已完成并提交，包含 GUI 工作台、后台运行、取消、结果详情和报告导出。
-- 阶段 5：未完成正式验收。`bench-marian` 已提供实验性适配器、本地协议校验和验证说明，但尚无模型权重、Marian 运行时及官方固定样例，未完成权威分数比对。
+- 阶段 5：未完成正式验收。`bench-marian` 已提供实验性适配器、本地协议校验和验证说明，但尚无模型权重及官方固定样例，未完成权威分数比对；Windows 发布包会携带 Marian 运行时文件。
 - 阶段 6：已完成实验性产品接入范围，包含 CLI/GUI 配置、许可证确认、模型清单哈希、批量协议、超时和错误诊断；在阶段 5 通过前不作为正式 COMETKiwi 能力启用。
 - 阶段 7：已完成发布脚本、Windows x64 Release 构建流程、ZIP 内容模板、用户手册、示例数据和许可证清单；干净 Windows 10/11 实机验收仍需在目标环境执行。
 - **2026-07-15 GUI/ASR 收紧重写**：语言驱动 CER/WER、SER、Entity P/R/F1；输入仅 TXT；输出 HTML/JSON；GUI 浅色靛蓝工作台；报告 schema v2。权威细节见 `docs/superpowers/specs/2026-07-15-asrmtbench-gui-asr-redesign-design.md`。
@@ -589,7 +589,7 @@ asrmtbench mt --input samples.csv --metrics bleu,chrf --bleu-tokenizer zh
 ```
 
 ```powershell
-asrmtbench mt --input samples.jsonl --metrics cometkiwi --model-dir models/wmt22-cometkiwi-da-marian
+asrmtbench mt --source samples/mt-source.txt --hypothesis samples/mt-hypothesis.txt --metrics cometkiwi --accept-cometkiwi-license
 ```
 
 ### 14.3 输出与退出码

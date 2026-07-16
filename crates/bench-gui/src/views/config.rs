@@ -7,9 +7,7 @@ use eframe::egui::{self, RichText};
 
 use crate::{
     app::{TaskKind, WorkbenchApp},
-    theme::{
-        self, BG_SOFT, BORDER, PRIMARY, PRIMARY_BORDER, PRIMARY_SOFT, TEXT, TEXT_MUTED,
-    },
+    theme::{self, BG_SOFT, BORDER, PRIMARY, PRIMARY_BORDER, PRIMARY_SOFT, TEXT, TEXT_MUTED},
     widgets::{file_row, folder_row},
 };
 
@@ -96,19 +94,9 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
                 .size(12.0),
         );
         ui.add_space(6.0);
-        language_chip(
-            ui,
-            &mut app.mt_language,
-            AsrLanguage::Chinese,
-            "中文",
-        );
+        language_chip(ui, &mut app.mt_language, AsrLanguage::Chinese, "中文");
         ui.add_space(6.0);
-        language_chip(
-            ui,
-            &mut app.mt_language,
-            AsrLanguage::English,
-            "英文",
-        );
+        language_chip(ui, &mut app.mt_language, AsrLanguage::English, "英文");
         ui.add_space(14.0);
     }
 
@@ -136,8 +124,11 @@ fn draw_mt(ui: &mut egui::Ui, app: &mut WorkbenchApp) {
                 .strong()
                 .size(12.0),
         );
-        file_row(ui, "模型目录", &mut app.cometkiwi_model_dir);
-        file_row(ui, "Marian 运行时", &mut app.cometkiwi_runtime);
+        ui.label(
+            RichText::new("模型和 Marian 运行时将从程序所在目录自动加载")
+                .color(TEXT_MUTED)
+                .size(12.0),
+        );
     }
 }
 

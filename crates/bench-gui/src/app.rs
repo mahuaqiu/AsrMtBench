@@ -50,8 +50,6 @@ pub struct WorkbenchApp {
     pub metrics_bleu: bool,
     pub metrics_chrfpp: bool,
     pub metrics_cometkiwi: bool,
-    pub cometkiwi_model_dir: String,
-    pub cometkiwi_runtime: String,
     pub status: String,
     pub progress: f32,
     pub running: bool,
@@ -79,8 +77,6 @@ impl Default for WorkbenchApp {
             metrics_bleu: true,
             metrics_chrfpp: true,
             metrics_cometkiwi: false,
-            cometkiwi_model_dir: String::new(),
-            cometkiwi_runtime: String::new(),
             status: "请选择 UTF-8 TXT 后运行评测".to_owned(),
             progress: 0.0,
             running: false,
@@ -153,8 +149,6 @@ impl WorkbenchApp {
                     metrics_chrfpp: self.metrics_chrfpp,
                     metrics_cometkiwi: self.metrics_cometkiwi,
                     bleu_tokenizer: mt_language_to_bleu_tokenizer(self.mt_language),
-                    cometkiwi_model_dir: self.cometkiwi_model_dir.clone(),
-                    cometkiwi_runtime: self.cometkiwi_runtime.clone(),
                     output_dir: self.output_dir.clone(),
                 };
                 let (sender, receiver) = mpsc::channel();

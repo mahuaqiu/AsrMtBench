@@ -10,7 +10,7 @@ ASR 固定输出：
 - 句错率 SER
 - 专有名词 Entity Precision / Recall / F1（可选实体词典）
 
-COMETKiwi 当前是实验性 Marian 适配器。使用它前，需要用户自行取得模型、运行时并确认 `CC BY-NC-SA 4.0` 许可；模型权重和运行时不包含在默认发布包中。
+COMETKiwi 当前是实验性 Marian 适配器。发布包会在程序目录放置 `marian.exe`、`marian-scorer.exe` 和 `libopenblas.dll`；模型权重不随包分发，用户需要将模型目录放在程序目录下的 `wmt22-cometkiwi-da-marian` 中，并确认 `CC BY-NC-SA 4.0` 许可。
 
 ## 输入输出
 
@@ -77,4 +77,4 @@ Windows 版本启动时会优先加载系统中的微软雅黑、黑体或宋体
 
 ## 隐私与发布包
 
-程序默认只读取本机输入文件，不上传文本、不读取 Hugging Face token，也不自动下载模型。发布包不包含模型权重。第三方依赖和许可证说明见 `licenses/THIRD_PARTY.md`。
+程序默认只读取本机输入文件，不上传文本、不读取 Hugging Face token，也不自动下载模型。启用 COMETKiwi 时，程序固定从自身目录查找 `marian.exe`、`libopenblas.dll` 和 `wmt22-cometkiwi-da-marian`；缺失时会在运行时提示具体缺失路径。发布包同时携带 `marian-scorer.exe` 作为 Marian 便携运行时组件，但 COMETKiwi 推理使用 `marian.exe evaluate`。发布包不包含模型权重。第三方依赖和许可证说明见 `licenses/THIRD_PARTY.md`。

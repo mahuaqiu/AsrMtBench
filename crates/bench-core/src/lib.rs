@@ -317,8 +317,6 @@ impl Default for ChrfConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CometKiwiConfig {
-    pub model_dir: String,
-    pub runtime_executable: String,
     pub expected_runtime_version: Option<String>,
     pub startup_timeout_ms: u64,
     pub batch_timeout_ms: u64,
